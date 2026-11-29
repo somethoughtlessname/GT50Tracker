@@ -87,23 +87,27 @@
                         height: 100%;
                         display: flex;
                     ">
-                        <input type="text" 
+                        <textarea rows="1" 
                             data-field="title"
-                            value="${state.title || ''}"
                             placeholder="List" 
                             style="
                                 flex: 1;
                                 min-width: 0;
+                                display: block;
+                                box-sizing: border-box;
+                                resize: none;
+                                overflow: hidden;
                                 background: transparent;
                                 border: none;
                                 color: var(--font-color-3);
                                 padding: 0 0 0 var(--text-padding-left);
                                 font-size: 16px;
+                                line-height: 18px;
                                 font-weight: 600;
-                                height: var(--card-height);
+                                height: 100%;
                                 outline: none;
                                 font-family: inherit;
-                            ">
+                            ">${state.title || ''}</textarea>
                         <div style="
                             display: flex;
                             height: var(--card-height);

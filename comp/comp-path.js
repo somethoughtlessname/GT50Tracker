@@ -357,15 +357,17 @@
         .gp-list { flex: 1; overflow-y: auto; padding: var(--margin); min-height: 0; }
         .gp-node { border: var(--border-width) solid var(--border-color); border-radius: var(--card-radius); overflow: hidden; margin-bottom: var(--margin); background: var(--color-5); }
         .gp-node.optional { border-style: dashed; }
+        .gp-node.optional.missable { border-style: dotted; }
         .gp-bn { display: flex; height: 39px; cursor: pointer; }
         .gp-bn .gp-ico { width: var(--square-section); min-width: var(--square-section); border-right: var(--border-width) solid var(--border-color); display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.12); }
         .gp-bn .gp-nm { flex: 1; display: flex; align-items: center; padding: 0 8px; color: var(--color-10); font-weight: 700; font-size: 13px; min-width: 0; }
-        .gp-bn .gp-nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .gp-bn .gp-nm span { flex: 1; min-width: 0; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
         /* right third: AFTER on top, BEFORE underneath, each up to two lines */
-        .gp-bn .gp-ab { flex: none; width: 33.333%; display: flex; flex-direction: column; gap: 2px; border-left: var(--border-width) solid var(--border-color); background: rgba(0,0,0,.55); }
+        .gp-bn .gp-ab { flex: none; width: calc((100% - var(--square-section)) / 2); display: flex; flex-direction: column; gap: 2px; border-left: var(--border-width) solid var(--border-color); background: rgba(0,0,0,.55); }
         .gp-bn .gp-ab > div { flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: 4px; padding: 0 5px; overflow: hidden; background: #283252; }
-        .gp-bn .gp-ab small { flex: none; width: 27px; font-size: 6.5px; font-weight: 800; letter-spacing: .05em; color: rgba(255,255,255,.55); }
+        .gp-bn .gp-ab small { font-size: inherit; margin-right: 1px; font-weight: 800; letter-spacing: .05em; color: rgba(255,255,255,.55); }
         .gp-bn .gp-ab span { flex: 1; min-width: 0; font-size: 7.5px; line-height: 8.2px; font-weight: 700; color: var(--color-10); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+        .gp-bn .gp-ab .gp-abp { display: flex; align-items: center; gap: 4px; font-size: 5.5px; }
         .gp-bn .gp-ab span.fit { display: block; -webkit-line-clamp: none; }
         .gp-bn .gp-ab .gp-startpill { font-size: 6.5px; padding: 0 4px 0 3px; border-width: 1.5px; border-radius: 3px; gap: 3px; }
         .gp-bn .gp-ab .gp-startpill::before { border-left-width: 4px; border-top-width: 3px; border-bottom-width: 3px; }
@@ -379,6 +381,8 @@
         .gp-optnum { color: var(--color-10); font-size: 12px; font-weight: 800; }
         .gp-optrow { display: flex; height: var(--card-height); border: var(--border-width) solid var(--border-color); border-radius: var(--card-radius); overflow: hidden; background: var(--color-1-3); }
         .gp-optin { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--color-10); font: 600 16px inherit; font-family: inherit; padding: 0 10px; }
+        .gp-optsq { width: var(--square-section); min-width: var(--square-section); align-self: stretch; background: var(--color-10); border-right: var(--border-width) solid var(--border-color); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; }
+        .gp-optin { display: block; box-sizing: border-box; resize: none; overflow: hidden; height: 100%; font-size: 16px; font-weight: 600; line-height: 18px; padding: 0 10px 0 var(--text-padding-left); }
         .gp-optsheet .gp-row { margin-bottom: 4px; }
         .gp-optsheet .gp-btns + .gp-btns { margin-top: 4px; }
         .gp-bn .gp-x { width: var(--square-section); border-left: var(--border-width) solid var(--border-color); display: flex; align-items: center; justify-content: center; color: var(--color-10); font-weight: 800; background: var(--color-1); }
@@ -399,6 +403,31 @@
         .gp-after .gp-ac { padding: 0 8px; display: flex; align-items: center; color: var(--color-10); font-weight: 800; font-size: 12px; }
         .gp-after .gp-aa { width: var(--square-section); border-left: var(--border-width) solid var(--border-color); display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.18); }
         .gp-after.open .gp-aa svg { transform: rotate(180deg); }
+        .gp-modal { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; padding: var(--margin); }
+        .gp-modal * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        .gp-mback { position: absolute; inset: 0; background: rgba(0,0,0,.78); animation: gpFade .18s ease-out; }
+        .gp-mpanel { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; background: var(--bg-2); border: var(--border-width) solid var(--border-color); border-radius: var(--card-radius); overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.5); animation: gpPop .2s cubic-bezier(.2, .9, .3, 1.2); }
+        .gp-mhead { flex: none; display: flex; flex-direction: column; justify-content: center; min-height: var(--card-height, 44px); padding: 4px 10px; background: var(--color-5, #303d66); border-bottom: var(--border-width) solid var(--border-color); }
+        .gp-mhead small { font-size: 9px; font-weight: 800; letter-spacing: .08em; color: rgba(255,255,255,.7); }
+        .gp-mhead span { font-size: 15px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .gp-mbody { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: var(--margin); }
+        html.gp-lock, html.gp-lock body { overflow: hidden !important; overscroll-behavior: none; }
+        .gp-mbody .gp-ad { display: block; padding: 0; }
+        .gp-mbody .gp-ad > :last-child { margin-bottom: 0; }
+        .gp-mbody .gp-cardwrap { margin-top: 0; }
+        .gp-mbody .gp-cardwrap > div > div:last-child { margin-bottom: 0 !important; }
+        .gp-mfoot { flex: none; display: flex; flex-direction: column; gap: var(--margin); padding: var(--margin); background: var(--bg-3); border-top: var(--border-width) solid var(--border-color); }
+        .gp-mfadd:empty { display: none; }
+        .gp-mfoot > .gp-btn { height: 36px !important; min-height: 36px; flex: none !important; display: flex; align-items: center; justify-content: center; }
+        .gp-mfadd button { display: block; width: 100%; height: 36px !important; margin: 0 !important; cursor: pointer; }
+        .gp-mcard > div:first-child { border-radius: var(--card-radius) !important; margin-bottom: var(--margin) !important; }
+        .gp-mcard [data-action="toggle"] { display: none !important; }
+        .gp-mcard > div:first-child > input:first-of-type { padding-left: 10px !important; }
+        .gp-mcard .gt-dd { background: none !important; border: 0 !important; border-radius: 0 !important; padding: 0 !important; }
+        .gp-mcard .gt-dd > :last-child { margin-bottom: 0 !important; }
+        .gp-mfoot .gp-btn { flex: 1; }
+        @keyframes gpFade { from { opacity: 0; } }
+        @keyframes gpPop { from { opacity: 0; transform: scale(.94); } }
         .gp-after > .gp-ad { display: none; background: var(--bg-1); border-top: var(--border-width) solid var(--border-color); padding: 4px; }
         .gp-after.open > .gp-ad { display: block; }
         .gp-row { display: flex; height: 30px; border: var(--border-width) solid var(--border-color); border-radius: var(--card-radius); overflow: hidden; margin-bottom: 4px; background: var(--bg-4); cursor: pointer; }
@@ -434,6 +463,13 @@
         .gp-tog { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--color-10); cursor: pointer; margin-top: 4px; }
         .gp-togs { display: flex; gap: var(--margin); margin-top: 4px; }
         .gp-togs > * { flex: 1 1 0; min-width: 0; }
+        .gp-after { height: 28px; }
+        .gp-after > .gp-ah { min-height: 0; height: 100%; }
+        .gp-after .gp-ak { padding: 0 8px; }
+        .gp-after .gp-ak small { font-size: 7.5px; line-height: 1; }
+        .gp-after .gp-ak span { font-size: 11px; line-height: 1.1; }
+        .gp-tgc.on .gp-aa { background: var(--color-4); }
+        .gp-tgc.off { opacity: .45; pointer-events: none; }
         .gp-togs .gp-tog { margin-top: 0; line-height: 1.15; }
         .gp-togs .gp-tog b { display: block; font-size: 12px; font-weight: 800; }
         .gp-togs .gp-tog small { display: block; font-size: 10px; font-weight: 600; opacity: .85; }
@@ -443,6 +479,7 @@
         .gp-btn { height: 32px; border: var(--border-width) solid var(--border-color); border-radius: var(--card-radius); background: var(--bg-4); color: var(--color-10); font-weight: 800; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0 10px; }
         .gp-btn.green { background: var(--color-4); flex: 1; } .gp-btn.red { background: var(--color-1); } .gp-btn.wide { flex: 1; }
         .gp-cardwrap { margin-top: 2px; }
+        .gp-ed:not(.gp-optsheet) .gp-cardwrap > :last-child { margin-bottom: 0 !important; }
         .gp-cardwrap div:has(> [data-action="move-up-card"]), .gp-cardwrap [data-action$="-card"] { display: none !important; }
         /* the ▲ ▼ × buttons are hidden here, so give their reserved room back to the card */
         .gp-cardwrap [style*="padding-right: 102px"]:not([data-idx]) { padding-right: 0 !important; }
@@ -722,17 +759,17 @@
     function fitAB(root) {
         root.querySelectorAll('.gp-ab span[data-items]').forEach(sp => {
             const items = JSON.parse(sp.dataset.items || '[]'), pre = sp.dataset.pre || '', box = sp.parentElement;
-            const set = (txt, fs) => { sp.textContent = txt; sp.style.fontSize = fs + 'px'; sp.style.lineHeight = (fs * 1.12) + 'px'; };
+            const set = (txt, fs) => { sp.textContent = ''; const lb = document.createElement('small'); lb.textContent = sp.dataset.lbl; sp.append(lb, ' ' + txt); sp.style.fontSize = fs + 'px'; sp.style.lineHeight = (fs * 1.25) + 'px'; };
             // starts at the largest size two lines can take in this box
-            const fits = fs => sp.scrollHeight <= Math.min(box.clientHeight, 2 * fs * 1.12 + 0.5) && sp.scrollWidth <= sp.clientWidth + 1;
+            const fits = fs => sp.scrollHeight <= Math.min(box.clientHeight, 2 * fs * 1.25 + 0.5) && sp.scrollWidth <= sp.clientWidth + 1;
             sp.classList.add('fit');
             let ok = false;
             for (let k = items.length; k >= 1 && !ok; k--) {
                 const txt = pre + items.slice(0, k).join(' + ') + (k < items.length ? ' +' + (items.length - k) + ' more' : '');
-                for (let fs = Math.min(8.5, box.clientHeight / 2.3); fs >= 6.5 && !ok; fs -= 0.5) { set(txt, fs); ok = fits(fs); }
+                for (let fs = Math.min(6.5, box.clientHeight / 2.3); fs >= 5 && !ok; fs -= 0.25) { set(txt, fs); ok = fits(fs); }
             }
             sp.classList.remove('fit');
-            if (!ok) set(pre + items[0] + (items.length > 1 ? ' +' + (items.length - 1) + ' more' : ''), 6.5);   // clamps to two lines with …
+            if (!ok) set(pre + items[0] + (items.length > 1 ? ' +' + (items.length - 1) + ' more' : ''), 5);   // clamps to two lines with …
             sp.title = pre + items.join(' + ');
         });
     }
@@ -746,13 +783,13 @@
     function afterItems(P, n) {
         return n.after.map(l => { const p = byId(P, l.id); return p ? (l.opt !== undefined ? (options(p)[l.opt] || '?') : title(p)) : '?'; });
     }
-    const abSpan = (items, pre) => `<span data-items="${esc(JSON.stringify(items))}" data-pre="${esc(pre)}">${esc(pre + items.join(' + '))}</span>`;
+    const abSpan = (items, pre, lbl) => `<span data-items="${esc(JSON.stringify(items))}" data-pre="${esc(pre)}" data-lbl="${lbl}"><small>${lbl}</small> ${esc(pre + items.join(' + '))}</span>`;
     function afterLabel(P, n) {
         if (!n.after.length) return 'START';
         const list = n.after.map(l => { const p = byId(P, l.id); return p ? (l.opt !== undefined ? (options(p)[l.opt] || '?') : title(p)) : '?'; });
         return isGate(n) ? gateNeed(n) + ' of: ' + list.join(', ') : list.join(' + ');
     }
-    function drawBuild() {
+    function drawBuild() { beginModal();
         const main = W.el.querySelector('.gp-main');
         if (!main.querySelector('.gp-build')) {
             main.innerHTML = `<div class="gp-build">
@@ -790,13 +827,13 @@
     function nodeBlock(n, inSheet) {
         const P = W.P, sel = n.id === W.selected;
         const el = document.createElement('div');
-        el.className = `gp-node ${sel ? 'sel' : ''} ${n.optional ? 'optional' : ''}`;
+        el.className = `gp-node ${sel ? 'sel' : ''} ${n.optional ? 'optional' : ''} ${n.optional && n.missable ? 'missable' : ''}`;
         el.dataset.id = n.id;
         el.innerHTML = `<div class="gp-bn" data-gp="select"><div class="gp-ico">${ICON.type[n.card.type] || ''}</div>
             <div class="gp-nm"><span>${esc(title(n))}</span></div>
-            ${inSheet ? `<div class="gp-x">×</div>` : `<div class="gp-ab">
-                <div><small>AFTER</small>${n.after.length ? abSpan(afterItems(P, n), isGate(n) ? gateNeed(n) + ' of: ' : '') : `<b class="gp-startpill">START</b>`}</div>
-                <div><small>BEFORE</small>${beforeItems(P, n).length ? abSpan(beforeItems(P, n), '') : `<b class="gp-startpill gp-endpill">END</b>`}</div></div>`}</div>`;
+            ${inSheet ? '' : `<div class="gp-ab">
+                <div>${n.after.length ? abSpan(afterItems(P, n), isGate(n) ? '(' + gateNeed(n) + ' of ' + gateLinks(n).length + ') ' : '', 'AFTER:') : `<span class="gp-abp"><small>AFTER:</small><b class="gp-startpill">START</b></span>`}</div>
+                <div>${beforeItems(P, n).length ? abSpan(beforeItems(P, n), '', 'BEFORE:') : `<span class="gp-abp"><small>BEFORE:</small><b class="gp-startpill gp-endpill">END</b></span>`}</div></div>`}</div>`;
         if (sel) el.appendChild(editor(n));
         return el;
     }
@@ -868,38 +905,109 @@
                 <div class="gp-ac">${kids.length || ''}</div><div class="gp-aa">${ICON.down}</div></div>
                 <div class="gp-ad">${brows.join('')}
                 <div class="gp-hint">Each card ticked here waits for this one.${n.card.type === 'radio' ? ' Tap the option that leads to it: ' + options(n).map((o, i) => (i + 1) + ' = ' + (o || 'Option ' + (i + 1))).join(', ') + '.' : ''}</div></div></div>
-            <div class="gp-togs"><div class="gp-tog ${n.optional ? 'on' : ''}" data-gp="optional"><div class="gp-box">${n.optional ? ICON.check() : ''}</div><div><b>OPTIONAL</b><small>Doesn't count toward progress</small></div></div>
-            ${n.optional ? `<div class="gp-tog ${n.missable ? 'on' : ''}" data-gp="missable"><div class="gp-box">${n.missable ? ICON.check() : ''}</div><div><b>MISSABLE</b><small>Drops off once you move past</small></div></div>` : '<div></div>'}</div>
+            ${(n.slot || slotHome(P, n) || n.after.some(l => l.opt !== undefined)) ? '' : `<div class="gp-togs"><div class="gp-after gp-tgc ${n.optional ? 'on' : ''}" data-gp="optional"><div class="gp-ah"><div class="gp-ak"><small>OPTIONAL</small><span>${n.optional ? 'On' : 'Off'}</span></div><div class="gp-aa">${n.optional ? ICON.check() : ''}</div></div></div>
+            <div class="gp-after gp-tgc ${n.optional && n.missable ? 'on' : ''} ${n.optional ? '' : 'off'}" data-gp="missable"><div class="gp-ah"><div class="gp-ak"><small>MISSABLE</small><span>${n.optional && n.missable ? 'On' : 'Off'}</span></div><div class="gp-aa">${n.optional && n.missable ? ICON.check() : ''}</div></div></div></div>`}
             <div class="gp-btns"><div class="gp-btn green" data-gp="addafter">+ ADD CARD AFTER THIS</div><div class="gp-btn red" data-gp="delete">DELETE</div></div>`;
         // the real card's own edit card
         const d = typeDef(n.card.type), host = ed.querySelector('.gp-cardwrap');
         host.classList.toggle('gp-gate', isGate(n));
         if (isGate(n)) syncGates(P);
-        if (d) {
-            let before = (n.card.state.items || []).slice();
-            d.lib.renderBuild(host, n.card.state, () => {
+        // the card's own dropdown opens in a modal, never inside the card
+        let prevItems = (n.card.state.items || []).slice();
+        const renderCard = into => {
+            d.lib.renderBuild(into, n.card.state, () => {
                 // a RADIO's options were moved or deleted: keep branch links on the same options
                 if (n.card.type === 'radio') {
                     const now = n.card.state.items || [];
                     P.nodes.forEach(c => c.after = c.after.map(l => {
                         if (l.id !== n.id || l.opt === undefined) return l;
-                        const i = now.indexOf(before[l.opt]);
+                        const i = now.indexOf(prevItems[l.opt]);
                         return i < 0 ? null : { ...l, opt: i };
                     }).filter(Boolean));
-                    before = now.slice();
+                    prevItems = now.slice();
                 }
                 save(); drawBuild();
             }, null, null, false);
             // typing a title doesn't call onChange: keep the row label in step
-            host.addEventListener('input', () => {
+            into.addEventListener('input', () => {
                 slotHomes(P, n).forEach(h => { if (h.c.card.state.items[h.i]) h.c.card.state.items[h.i].text = n.card.state.title || ''; });
                 const nm = ed.parentElement && ed.parentElement.querySelector('.gp-bn .gp-nm span');
                 if (nm) nm.textContent = title(n);
                 drawMap({ noScroll: true });
             });
-            host.addEventListener('change', () => save());
+            into.addEventListener('change', () => save());
+        };
+        if (d) {
+            n.card.state.open = false;
+            renderCard(host);
+            host.addEventListener('click', e => {
+                if (!e.target.closest('[data-action="toggle"]')) return;
+                e.stopPropagation(); e.preventDefault();
+                W.cardOpen = true; W.afterOpen = false; W.beforeOpen = false; drawBuild();
+            }, true);
+        }
+        if (d && W.cardOpen) {
+            const wrap = document.createElement('div');
+            wrap.className = 'gp-cardwrap gp-mcard';
+            n.card.state.open = true;
+            renderCard(wrap);
+            wrap.addEventListener('click', e => {
+                if (!e.target.closest('[data-action="toggle"]')) return;
+                e.stopPropagation(); e.preventDefault();
+                shutModal(n);
+            }, true);
+            openModal(n, 'CARD', wrap);
+        } else if (W.afterOpen || W.beforeOpen) {
+            const blk = ed.querySelector(W.afterOpen ? '.gp-after:not(.gp-before)' : '.gp-before');
+            if (blk) { blk.classList.remove('open'); openModal(n, blk.querySelector('.gp-ak small').textContent, blk.querySelector('.gp-ad')); }
         }
         return ed;
+    }
+    // ===== LIST MODAL: the COMES AFTER / COMES BEFORE list opens over the dimmed app =====
+    // a redraw keeps the open modal: no flash, scroll and focus stay put
+    let modalUsed = true;
+    function closeModal() { const m = document.querySelector('.gp-modal'); if (m) m.remove(); document.documentElement.classList.remove('gp-lock'); }
+    function beginModal() {
+        modalUsed = false;
+        queueMicrotask(() => { if (!modalUsed) closeModal(); modalUsed = true; });
+    }
+    function shutModal(n) {
+        W.afterOpen = false; W.beforeOpen = false; W.cardOpen = false; n.card.state.open = false;
+        closeModal(); drawBuild();
+    }
+    // the card's add button lives in the footer, above DONE
+    function footAdd(m, content) {
+        const add = content.querySelector('.gt-dd [data-action="add"]');
+        m.querySelector('.gp-mfadd').replaceChildren(...(add ? [add] : []));
+    }
+    function openModal(n, head, content) {
+        modalUsed = true;
+        let m = document.querySelector('.gp-modal');
+        if (m && m.dataset.id === n.id && m.dataset.head === head) {
+            // same modal: only its contents are swapped, in the same frame
+            const body = m.querySelector('.gp-mbody'), top = body.scrollTop;
+            body.replaceChildren(content); body.scrollTop = top;
+            footAdd(m, content);
+            return;
+        }
+        closeModal();
+        m = document.createElement('div');
+        m.className = 'gp-modal'; m.dataset.id = n.id; m.dataset.head = head;
+        m.innerHTML = `<div class="gp-mback" data-m="done"></div><div class="gp-mpanel">
+            <div class="gp-mhead"><small>${esc(head)}</small><span>${esc(title(n))}</span></div>
+            <div class="gp-mbody"></div>
+            <div class="gp-mfoot"><div class="gp-mfadd"></div><div class="gp-btn green" data-m="done">DONE</div></div></div>`;
+        m.querySelector('.gp-mbody').appendChild(content);
+        footAdd(m, content);
+        m.addEventListener('click', e => {
+            if (e.target.closest('[data-m="done"]')) return shutModal(n);
+            const t = e.target.closest('[data-gp]'); if (t) editAction(t, n);
+        });
+        // only the list inside scrolls: the page behind stays put
+        m.addEventListener('touchmove', e => { if (!e.target.closest('.gp-mbody')) e.preventDefault(); }, { passive: false });
+        m.addEventListener('wheel', e => { if (!e.target.closest('.gp-mbody')) e.preventDefault(); }, { passive: false });
+        document.documentElement.classList.add('gp-lock');
+        document.body.appendChild(m);
     }
     function convertCard(n, to) {
         const P = W.P, from = n.card, old = from.state || {};
@@ -917,7 +1025,7 @@
         const P = W.P, act = t.dataset.gp;
         switch (act) {
             case 'select': W.selected = W.selected === n.id ? null : n.id; W.afterOpen = false; W.beforeOpen = false; break;
-            case 'afteropen': W.afterOpen = !W.afterOpen; break;
+            case 'afteropen': W.afterOpen = !W.afterOpen; W.beforeOpen = false; W.cardOpen = false; break;
             case 'tostart': n.after = n.slot ? n.after.filter(l => l.home) : []; break;
             case 'unslot': {        // back to a plain list option: its links move onto the option itself
                 const h = slotHome(P, n);
@@ -925,7 +1033,7 @@
                 P.nodes = P.nodes.filter(k => k !== n); W.selected = null; W.selOpt = h.c.id + '#' + h.i;
                 break;
             }
-            case 'beforeopen': W.beforeOpen = !W.beforeOpen; break;
+            case 'beforeopen': W.beforeOpen = !W.beforeOpen; W.afterOpen = false; W.cardOpen = false; break;
             case 'toend': P.nodes.forEach(c => c.after = c.after.filter(l => l.id !== n.id)); break;
             case 'blink': {
                 const c = byId(P, t.dataset.c), opt = t.dataset.o === undefined ? undefined : +t.dataset.o;
@@ -1129,6 +1237,7 @@
         });
         return pos;
     }
+    const dashOf = n => !n.optional ? '' : n.missable ? 'stroke-dasharray="0.1 6" stroke-linecap="round"' : 'stroke-dasharray="6 4"';
     function drawMap(opts = {}) {
         if (W && W.P) syncGates(W.P);
         if (!W || W.mode !== 'build') return;
@@ -1144,7 +1253,7 @@
             const d = routeLine(a.x + NW, a.y + NH / 2, b.x, b.y + NH / 2, obstacles.filter(o => o.id !== n.id && o.id !== p.id));
             const cut = linkCut(P, l, new Map()), isSel = W.selected && (W.selected === n.id || W.selected === p.id);
             const optCol = l.opt !== undefined ? OPT_COLORS[l.opt % OPT_COLORS.length] : null;
-            lines += `<path d="${d}" fill="none" stroke="${isSel ? '#c9a227' : cut ? '#a8443d' : optCol || '#c9bfae'}" stroke-width="3" ${n.optional ? 'stroke-dasharray="5 4"' : ''} stroke-linecap="round"/>`;
+            lines += `<path d="${d}" fill="none" stroke="${isSel ? '#c9a227' : cut ? '#a8443d' : optCol || '#c9bfae'}" stroke-width="3" ${n.optional ? (n.missable ? 'stroke-dasharray="0.1 6"' : 'stroke-dasharray="5 4"') : ''} stroke-linecap="round"/>`;
             if (l.opt !== undefined) {
                 const full = options(p)[l.opt] || '', txt = full.length > 20 ? full.slice(0, 19) + '…' : full, w = txt.length * 4.9 + 12;
                 labels += `<g transform="translate(${b.x + 8},${b.y - 9})" pointer-events="none"><rect width="${w}" height="15" rx="7.5" fill="${cut ? '#7a2f2b' : OPT_TAG[l.opt % OPT_TAG.length]}" stroke="#000" stroke-width="2"/><text x="6" y="10.5" font-size="8.5" font-weight="800" fill="#fff">${esc(txt)}</text></g>`;
@@ -1155,7 +1264,7 @@
             const end = isEnding(P, n), ink = end ? INK[st] : '#fff';
             boxes += `<g data-id="${n.id}" style="cursor:pointer" transform="translate(${p.x},${p.y})">
                 ${n.id === W.selected ? `<rect x="-3" y="-3" width="${NW + 6}" height="${NH + 6}" rx="11" fill="none" stroke="#c9a227" stroke-width="3"/>` : ''}
-                <rect width="${NW}" height="${NH}" rx="8" fill="${end ? '#fff' : FILL[st]}" stroke="#000" stroke-width="3" ${n.optional ? 'stroke-dasharray="6 4"' : ''}/>
+                <rect width="${NW}" height="${NH}" rx="8" fill="${end ? '#fff' : FILL[st]}" stroke="#000" stroke-width="3" ${dashOf(n)}/>
                 <rect x="1.5" y="1.5" width="24" height="${NH - 3}" rx="6" fill="${end ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.12)'}"/>
                 <line x1="26" y1="1.5" x2="26" y2="${NH - 1.5}" stroke="#000" stroke-width="3"/>
                 <g transform="translate(6,${NH / 2 - 7})">${inked(ICON.type[n.card.type], ink)}</g>
@@ -1303,14 +1412,14 @@
                 if (n.id === W.selected) ring += `<circle r="${R + 3}" fill="none" stroke="#c9a227" stroke-width="3"/>`;
                 if (n.id === W.linkFrom && W.linkOpt === null) ring += `<circle r="${R + 6}" fill="none" stroke="#7d93d9" stroke-width="3" stroke-dasharray="6 4"/>`;
                 const end = isEnding(P, n, true);
-                body = `<circle r="${R}" fill="${end ? '#fff' : FILL[st]}" stroke="#000" stroke-width="3" ${n.optional ? 'stroke-dasharray="6 4"' : ''}/><g transform="translate(-9.1,-9.1) scale(1.3)">${end ? inked(ICON.type[n.card.type], INK[st]) : ICON.type[n.card.type] || ''}</g>`;
+                body = `<circle r="${R}" fill="${end ? '#fff' : FILL[st]}" stroke="#000" stroke-width="3" ${dashOf(n)}/><g transform="translate(-9.1,-9.1) scale(1.3)">${end ? inked(ICON.type[n.card.type], INK[st]) : ICON.type[n.card.type] || ''}</g>`;
             } else {
                 const s = optState(nd.choice, nd.opt), sl = slotOf(P, nd.choice.id, nd.opt);
                 if (sl) {       // an option holding a card: the card's own node, with the option's number badge
                     const st = status(P, sl);
                     if (sl.id === W.selected) ring += `<circle r="${R + 3}" fill="none" stroke="#c9a227" stroke-width="3"/>`;
                     const end = isEnding(P, sl);
-                    body = `<circle r="${R}" fill="${end ? '#fff' : FILL[st]}" stroke="${OPT_COLORS[nd.opt % OPT_COLORS.length]}" stroke-width="3" ${sl.optional ? 'stroke-dasharray="6 4"' : ''}/>
+                    body = `<circle r="${R}" fill="${end ? '#fff' : FILL[st]}" stroke="${OPT_COLORS[nd.opt % OPT_COLORS.length]}" stroke-width="3" ${dashOf(sl)}/>
                         <circle r="${R + 1.5}" fill="none" stroke="#000" stroke-width="1"/>
                         <g transform="translate(-9.1,-9.1) scale(1.3)">${end ? inked(ICON.type[sl.card.type], INK[st]) : ICON.type[sl.card.type] || ''}</g>
                         <g transform="translate(${R * 0.78},${-R * 0.78})"><circle r="8" fill="${OPT_TAG[nd.opt % OPT_TAG.length]}" stroke="#000" stroke-width="2"/><text y="3.6" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${nd.opt + 1}</text></g>`;
@@ -1355,7 +1464,7 @@
         zoomBtn();
     }
     const TOOLS = { select: 'SELECT', add: 'ADD', link: 'LINK', cut: 'CUT', delete: 'DELETE' };
-    function drawGridUI() {
+    function drawGridUI() { beginModal();
         const P = W.P, b = W.el.querySelector('.gp-build');
         const hint = {
             select: 'Tap a node to edit · drag it to move · drag empty space to pan',
@@ -1521,32 +1630,28 @@
         W.selOpt = null; W.selected = n.id; W.afterOpen = false;
         save(); drawGridUI();
     }
-    function optionSheet(key) {
+    function optionSheet(key, collapsed) {
         const P = W.P, [cid, oi] = key.split('#'), c = byId(P, cid), i = +oi;
-        if (!c || !options(c)[i] === undefined) return null;
+        if (!c || c.card.type !== 'radio' || i >= options(c).length) return null;
         const el = document.createElement('div');
         el.className = 'gp-node sel gp-optsheet';
         const after = P.nodes.filter(n => n.after.some(l => l.id === cid && l.opt === i));
         el.innerHTML = `<div class="gp-bn" data-go="close"><div class="gp-ico gp-optnum" style="background:${OPT_TAG[i % OPT_TAG.length]}">${i + 1}</div>
-                <div class="gp-nm"><span>Option ${i + 1} · ${esc(title(c))}</span></div><div class="gp-x">×</div></div>
+                <div class="gp-nm"><span>Option ${i + 1} · ${esc(title(c))}</span></div></div>
             <div class="gp-ed">
-                <div class="gp-lbl">OPTION CARD</div>
                 <div class="gp-types">${['list', 'checklist', 'progress', 'radio'].filter(t => typeDef(t)).map(t => `<div class="${t === 'list' ? 'on' : ''}" data-go="type" data-t="${t}">${t === 'radio' ? 'CHOICE' : TYPE_NAME[t]}</div>`).join('')}</div>
-                <div class="gp-lbl">OPTION</div>
-                <div class="gp-optrow"><input class="gp-optin" value="${esc(options(c)[i] || '')}" placeholder="Option ${i + 1}"></div>
-                <div class="gp-hint">Ticking this option picks it and closes the others. Give it a card type to make doing that card the pick.</div>
-                <div class="gp-lbl">LEADS TO</div>
-                ${after.length ? after.map(n => `<div class="gp-row" data-go="pick" data-id="${n.id}"><div class="gp-sq">${ICON.type[n.card.type] ? ICON.type[n.card.type].replace(/#fff/g, '#000') : ''}</div><div class="gp-rn"><span>${esc(title(n))}</span></div></div>`).join('')
-                    : '<div class="gp-hint">Nothing yet. Picking this option leads nowhere.</div>'}
-                <div class="gp-btns"><div class="gp-btn green" data-go="add" style="flex:1">+ ADD CARD AFTER THIS OPTION</div></div>
-                <div class="gp-btns"><div class="gp-btn" data-go="link" style="flex:1">LINK A CARD AFTER IT</div><div class="gp-btn red" data-go="del">DELETE OPTION</div></div>
+                <div class="gp-optrow"><div class="gp-optsq" style="color:${OPT_TAG[i % OPT_TAG.length]}">${i + 1}</div><textarea rows="1" data-field="title" class="gp-optin" placeholder="Option ${i + 1}">${esc(options(c)[i] || '')}</textarea></div>
+                ${after.length ? after.map(n => `<div class="gp-after" data-go="pick" data-id="${n.id}"><div class="gp-ah"><div class="gp-ak"><small>LEADS TO</small><span>${esc(title(n))}</span></div><div class="gp-aa">${ICON.type[n.card.type] || ''}</div></div></div>`).join('')
+                    : '<div class="gp-after gp-tgc off"><div class="gp-ah"><div class="gp-ak"><small>LEADS TO</small><span>Nothing yet</span></div><div class="gp-aa"></div></div></div>'}
+                <div class="gp-btns"><div class="gp-btn green" data-go="add" style="flex:1">+ ADD CARD AFTER THIS</div><div class="gp-btn red" data-go="del">DELETE</div></div>
+                <div class="gp-btns"><div class="gp-btn" data-go="link" style="flex:1">LINK A CARD AFTER IT</div></div>
             </div>`;
         el.querySelector('.gp-optin').addEventListener('input', e => { c.card.state.items[i].text = e.target.value; });
         el.querySelector('.gp-optin').addEventListener('change', () => save());
         el.addEventListener('click', e => {
             const t = e.target.closest('[data-go]'); if (!t) return;
             const a = t.dataset.go;
-            if (a === 'close') { W.selOpt = null; return drawGridUI(); }
+            if (a === 'close') { W.selOpt = collapsed ? key : null; return drawGridUI(); }
             if (a === 'pick') { W.selOpt = null; W.selected = t.dataset.id; return drawGridUI(); }
             if (a === 'add') return addAfterOption(key, 'list');
             if (a === 'link') { W.selOpt = null; W.tool = 'link'; W.linkFrom = cid; W.linkOpt = i; return drawGridUI(); }
@@ -1559,8 +1664,54 @@
                 W.selOpt = null; W.selected = n.id; save(); return drawGridUI();
             }
         });
+        if (collapsed) { el.querySelector('.gp-ed').remove(); el.classList.remove('sel'); }
         return el;
     }
+    // list card title: wraps, and steps the text size down for 2 and 3 lines
+    const fitTitle = el => {
+        const key = el.clientWidth + '|' + el.value;
+        if (!el.clientWidth || el._fit === key) return;
+        let lines = 1;
+        for (const [fs, max] of [[16, 1], [12, 2], [9, 3]]) {
+            const lh = Math.round(fs * 1.15);
+            el.style.fontSize = fs + 'px'; el.style.lineHeight = lh + 'px'; el.style.paddingTop = '0px'; el.style.height = '0px';
+            lines = Math.max(1, Math.round(el.scrollHeight / lh));
+            if (lines <= max) break;
+        }
+        el.style.height = '100%';
+        const lh = parseFloat(el.style.lineHeight);
+        el.style.paddingTop = Math.max(0, (el.clientHeight - lines * lh) / 2) + 'px';
+        el._fit = el.clientWidth + '|' + el.value;
+    };
+    const fitName = sp => {
+        const key = sp.clientWidth + '|' + sp.textContent;
+        if (!sp.clientWidth || sp._fit === key) return;
+        sp.style.display = 'block'; sp.style.webkitLineClamp = 'none';
+        for (const [fs, max] of [[13, 1], [11, 2], [9, 3]]) {
+            const lh = Math.round(fs * 1.15);
+            sp.style.fontSize = fs + 'px'; sp.style.lineHeight = lh + 'px';
+            if (Math.round(sp.scrollHeight / lh) <= max) break;
+        }
+        if (sp.style.fontSize === '9px') { sp.style.display = '-webkit-box'; sp.style.webkitBoxOrient = 'vertical'; sp.style.webkitLineClamp = '3'; }
+        sp._fit = sp.clientWidth + '|' + sp.textContent;
+    };
+    const nameRO = new ResizeObserver(es => es.forEach(x => fitName(x.target)));
+    const titleRO = new ResizeObserver(es => es.forEach(x => fitTitle(x.target)));
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(nd => {
+        if (!nd.querySelectorAll) return;
+        nd.querySelectorAll('.gp-cardwrap input[data-field="title"]').forEach(inp => {
+            const ta = document.createElement('textarea');
+            ta.rows = 1; ta.setAttribute('data-field', 'title'); ta.placeholder = inp.placeholder; ta.value = inp.value;
+            ta.style.cssText = inp.style.cssText;
+            Object.assign(ta.style, { display: 'block', boxSizing: 'border-box', resize: 'none', overflow: 'hidden', height: '100%', lineHeight: '18px', paddingBottom: '0px' });
+            ['oninput', 'onchange', 'onkeydown', 'onkeyup', 'onfocus', 'onblur'].forEach(k => { if (inp[k]) ta[k] = inp[k]; });
+            inp.replaceWith(ta);
+        });
+        nd.querySelectorAll('.gp-bn .gp-nm span').forEach(s => { nameRO.observe(s); fitName(s); });
+        nd.querySelectorAll('textarea[data-field="title"]').forEach(t => { titleRO.observe(t); fitTitle(t); });
+    }))).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('input', e => { if (e.target.matches && e.target.matches('textarea[data-field="title"]')) { fitTitle(e.target); const nd = e.target.closest('.gp-node'); if (nd) nd.querySelectorAll('.gp-bn .gp-nm span').forEach(fitName); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('textarea[data-field="title"]')) { e.preventDefault(); e.target.blur(); } });
     function gridTap(p, e) {
         const P = W.P, svg = W.el.querySelector('.gp-mapin svg'); if (!svg) return;
         const r = svg.getBoundingClientRect();

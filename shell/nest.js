@@ -1014,6 +1014,7 @@
                     name: state.name,
                     color: state.color,
                     autoSortByLastUpdated: state.autoSortByLastUpdated,
+                    mapView: state.mapView,
                     showSummary: state.showSummary,
                     summaryDisplayMode: state.summaryDisplayMode,
                     summaryShowChildNestProgress: state.summaryShowChildNestProgress,
@@ -1356,6 +1357,21 @@
                 </div>
                 
                 <div id="summary-controls"></div>
+                
+                <!-- View Divider -->
+                <div class="divider" style="height: var(--card-height); background: transparent; border: var(--border-width) solid rgba(0, 0, 0, 0.0); border-radius: var(--card-radius); display: flex; align-items: center; justify-content: center; margin-bottom: var(--margin); position: relative;">
+                    <div style="position: absolute; top: 50%; left: calc(var(--border-width) * -1); right: calc(var(--border-width) * -1); height: var(--border-width); background: var(--border-color); transform: translateY(-50%); z-index: 1;"></div>
+                    <div style="background: var(--bg-2); padding: 0 12px; font-size: 12px; font-weight: 700; color: var(--font-color-3); text-transform: uppercase; letter-spacing: 0.5px; position: relative; z-index: 2;">VIEW</div>
+                </div>
+                
+                <!-- Map View: adds a STANDARD | MAP switch under this nest's header -->
+                <div data-action="toggle-map-view" style="background: var(--bg-2); border: var(--border-width) solid var(--border-color); border-radius: var(--card-radius); height: var(--card-height); display: flex; align-items: center; margin-bottom: var(--margin); overflow: hidden; cursor: pointer;">
+                    <div style="width: var(--square-section); height: 100%; flex-shrink: 0; background: ${state.mapView ? 'var(--color-5)' : 'var(--color-10)'}; border-right: var(--border-width) solid var(--border-color); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: ${state.mapView ? 'var(--color-10)' : 'var(--color-5)'};">${state.mapView ? '✓' : ''}</div>
+                    <div style="flex: 1; background: var(--bg-4); height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                        <div style="font-size: 12px; font-weight: 700; color: var(--color-10); text-transform: uppercase;">Map View</div>
+                        <div style="font-size: 10px; font-weight: 700; color: var(--color-10); opacity: 0.7; margin-top: 2px; text-align: center; line-height: 1.2;">Adds a Standard / Map switch to this nest</div>
+                    </div>
+                </div>
                 
                 <!-- Sorting Divider -->
                 <div class="divider" style="
@@ -2098,6 +2114,16 @@
                 };
                 cycleBtn.onmouseover = () => cycleBtn.style.filter = 'brightness(1.2)';
                 cycleBtn.onmouseout = () => cycleBtn.style.filter = 'brightness(1)';
+            }
+            
+            // Map view toggle
+            const mapViewBtn = contentContainer.querySelector('[data-action="toggle-map-view"]');
+            if (mapViewBtn) {
+                mapViewBtn.onclick = () => {
+                    state.mapView = !state.mapView;
+                    if (!state.mapView) state.viewMode = 'standard';
+                    onChange();
+                };
             }
             
             // Auto sort toggle (checkmark button only)

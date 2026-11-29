@@ -183,6 +183,7 @@ html {
 <script src="shell/nest.js"></script>
 <script src="shell/sort.js"></script>
 <script src="shell/main-bar.js"></script>
+<script src="shell/nest-map.js"></script>
 <script src="shell/backup.js"></script>
 
 <!-- ===== CARD TYPES (remove any line or file; the app keeps working) ===== -->
@@ -1405,7 +1406,17 @@ html {
                 GT50Lib.Header.renderBuild(headerContainer, state.header, render, navigateBackBuildMode, navigateHomeBuildMode, switchMode, activeMode, openDataWindow, openSettingsWindow, openNewWindow, false, false);
             } else {
                 GT50Lib.Header.renderView(headerContainer, state.header, render, navigateBackWrapper, navigateHomeWrapper, switchMode, activeMode, openDataWindow, openSettingsWindow, openNewWindow);
+                const mapNest = mapViewNest();
+                if (mapNest && GT50.NestMap) GT50.NestMap.renderSwitch(headerContainer, mapNest.state, render);
             }
+        }
+
+        // A nest with the map turned on in its settings (view mode, not moving or cloning)
+        function mapViewNest() {
+            const n = getCurrentNest();
+            if (!n || !n.state || !n.state.mapView || activeMode !== 'view') return null;
+            if (moveMode.active || cloneMode.active || pendingImportComponent) return null;
+            return n;
         }
 
         function renderTabs() {
@@ -1992,6 +2003,7 @@ function renderNestEditWindow() {
                         openEditNest.state.name = backup.name;
                         openEditNest.state.color = backup.color;
                         openEditNest.state.autoSortByLastUpdated = backup.autoSortByLastUpdated;
+                        openEditNest.state.mapView = backup.mapView;
                         openEditNest.state.showSummary = backup.showSummary;
                         openEditNest.state.summaryDisplayMode = backup.summaryDisplayMode;
                         openEditNest.state.summaryShowChildNestProgress = backup.summaryShowChildNestProgress;
@@ -2110,6 +2122,7 @@ function renderNestEditWindow() {
                         openEditNest.state.name = backup.name;
                         openEditNest.state.color = backup.color;
                         openEditNest.state.autoSortByLastUpdated = backup.autoSortByLastUpdated;
+                        openEditNest.state.mapView = backup.mapView;
                         openEditNest.state.showSummary = backup.showSummary;
                         openEditNest.state.summaryDisplayMode = backup.summaryDisplayMode;
                         openEditNest.state.summaryShowChildNestProgress = backup.summaryShowChildNestProgress;
@@ -2874,6 +2887,16 @@ if (currentNest && GT50Lib.Summary) {
 
 let components = getCurrentComponents();
 const depth = window.navigationStack.length;
+
+// A nest showing its MAP: the open tab's cards as a winding road
+const mapNest = mapViewNest();
+if (mapNest && mapNest.state.viewMode === 'map' && GT50.NestMap) {
+    const tabs = getCurrentTabs();
+    const body = document.createElement('div');
+    container.appendChild(body);
+    GT50.NestMap.render(body, components, mapNest.id + ':' + (tabs.tabs.activeViewTab || 0), render);
+    return;
+}
 
 // Main window: the sort/search bar orders and filters what is shown (the saved order is untouched)
 if (isMainView()) {

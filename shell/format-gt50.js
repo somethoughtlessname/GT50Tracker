@@ -1,4 +1,15 @@
 (function() {
+    // Gray is only the app background now: any older gray (a nest's GRAY or a --color-9 shade) becomes red
+    window.GT50NoGray = function noGray(o) {
+        if (Array.isArray(o)) { o.forEach(noGray); return o; }
+        if (!o || typeof o !== 'object') return o;
+        Object.keys(o).forEach(k => {
+            const v = o[k];
+            if (typeof v === 'string' && /color/i.test(k)) o[k] = v === 'GRAY' ? 'RED' : v.replace(/--color-9(?=[-)])/g, '--color-1');
+            else if (v && typeof v === 'object') noGray(v);
+        });
+        return o;
+    };
     // Static injector ID
     const INJECTOR_ID = '0020';
     
@@ -84,7 +95,7 @@
             output.push(`--- NEST ${nestNum} START: ${this.escape(nestName)} ---`);
             
             // Always output nest properties (use defaults if not set)
-            const color = nestData.color || 'GRAY';
+            const color = nestData.color || 'RED';
             output.push(`nest-color|${color}`);
             
             const autoSort = nestData.autoSortByLastUpdated !== undefined ? nestData.autoSortByLastUpdated : false;
@@ -162,7 +173,7 @@
                 output.push(`--- ${componentType} ${nestNumber} START: ${title} ---`);
                 
                 // Always output nest properties (use defaults if not set)
-                const color = state.color || 'GRAY';
+                const color = state.color || 'RED';
                 output.push(`nest-color|${color}`);
                 
                 const autoSort = state.autoSortByLastUpdated !== undefined ? state.autoSortByLastUpdated : false;
@@ -574,7 +585,7 @@
                         state: {
                             name: nestName,
                             title: nestName,
-                            color: 'GRAY',
+                            color: 'RED',
                             autoSortByLastUpdated: false,
                             showSummary: false,
                             summaryShowChildNestProgress: false,
@@ -776,6 +787,7 @@
                 }
             }
             
+            if (result && result.data) window.GT50NoGray(result.data);
             return result;
         },
         

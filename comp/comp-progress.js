@@ -272,7 +272,7 @@
                     <div data-action="decrement" style="
                         width: var(--square-section);
                         height: 100%;
-                        background: var(--bg-4);
+                        background: var(--color-9);
                         border-right: var(--border-width) solid var(--border-color);
                         display: flex;
                         align-items: center;
@@ -284,7 +284,7 @@
                     ">−</div>
                     <div ${hasDropdownText ? 'data-action="toggle-dropdown"' : ''} style="
                         flex: 1;
-                        background: var(--bg-4);
+                        background: var(--color-9);
                         position: relative;
                         height: 100%;
                         overflow: hidden;
@@ -333,7 +333,7 @@
                     <div data-action="increment" style="
                         width: var(--square-section);
                         height: 100%;
-                        background: var(--bg-4);
+                        background: var(--color-9);
                         border-left: var(--border-width) solid var(--border-color);
                         display: flex;
                         align-items: center;
@@ -365,7 +365,7 @@
                     ">
                         <div style="
                             flex: 1;
-                            background: var(--bg-4);
+                            background: var(--color-9);
                             height: 100%;
                             display: flex;
                             align-items: center;

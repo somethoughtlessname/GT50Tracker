@@ -1826,10 +1826,14 @@
                 container.querySelector('[data-action="navigate"]').onclick = () => open(state, 'view', tabColor);
             }
             const card = container.querySelector('.nest-view-card');
-            if (card && p.total > 0 && p.done > 0) {      // progress fill behind the name
-                const fill = document.createElement('div');
-                fill.style.cssText = `position:absolute; top:0; left:0; height:100%; width:${full ? 100 : pctOf(state).pct}%; background:${full ? 'var(--gold)' : (tabColor || 'var(--color-4)')}; pointer-events:none; z-index:0;`;
-                card.insertBefore(fill, card.firstChild);
+            if (card && p.total > 0) {      // like a nest with a fill: its own colour fills it, unfilled looks like an unfilled progress card
+                const own = card.style.background || 'var(--color-1)';
+                card.style.background = full ? 'var(--gold)' : 'var(--color-9)';
+                if (!full && p.done > 0) {
+                    const fill = document.createElement('div');
+                    fill.style.cssText = `position:absolute; top:0; left:0; height:100%; width:${pctOf(state).pct}%; background:${own}; pointer-events:none; z-index:0;`;
+                    card.insertBefore(fill, card.firstChild);
+                }
             }
             const nav = container.querySelector('[data-action="navigate"]');
             if (nav && !state.name) nav.textContent = 'Path';

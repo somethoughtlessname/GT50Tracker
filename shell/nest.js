@@ -8,7 +8,7 @@
         defaultState: function() {
             return {
                 name: '',
-                color: 'GRAY',
+                color: 'RED',
                 autoSortByLastUpdated: false,
                 autoSortDropdownOpen: false,
                 tabs: {
@@ -177,7 +177,7 @@
                         state.editWindow = { isOpen: false };
                     }
                     if (!state.color) {
-                        state.color = 'GRAY';
+                        state.color = 'RED';
                     }
                     
                     // Always navigate directly - no edit window in build mode
@@ -227,18 +227,19 @@
                 'ORANGE': 'var(--color-2)',
                 'YELLOW': 'var(--color-3)',
                 'GREEN': 'var(--color-4)',
+                'TEAL': 'var(--color-11)',
                 'BLUE': 'var(--color-5)',
                 'PURPLE': 'var(--color-6)',
                 'PINK': 'var(--color-7)',
-                'GRAY': 'var(--color-9)'
+                'GRAY': 'var(--color-1)'   // older saves: gray became red
             };
             
             // If color is already a CSS variable, use it directly; otherwise map from name
             let nestColor;
             if (state.color && state.color.startsWith('var(--')) {
-                nestColor = state.color; // Already a CSS variable
+                nestColor = state.color.replace(/--color-9(?=[-)])/g, '--color-1'); // Already a CSS variable (old gray shades become red)
             } else {
-                nestColor = colorMap[state.color] || 'var(--color-9)'; // Map from name
+                nestColor = colorMap[state.color] || 'var(--color-1)'; // Map from name
             }
             
             // Initialize actionState if it doesn't exist
@@ -326,7 +327,7 @@
                         // Check if 100% complete
                         const difference = Math.abs(summary.completedValue - summary.totalCards);
                         const isComplete = difference < 0.001;
-                        progressColor = isComplete ? 'var(--gold)' : 'var(--color-4)';
+                        progressColor = isComplete ? 'var(--gold)' : nestColor;   // the nest's own colour fills it
                     }
                 }
             }
@@ -362,7 +363,7 @@
                 </style>
                 ` : ''}
                 <div class="nest-view-card" style="
-                    background: ${nestColor};
+                    background: ${showProgressFill ? 'var(--color-9)' : nestColor};   /* with a fill: unfilled looks like an unfilled progress card */
                     border: var(--border-width) solid var(--border-color);
                     border-radius: ${showTabBars || isMoreDropdownOpen ? 'var(--card-radius) var(--card-radius) 0 0' : 'var(--card-radius)'};
                     height: var(--card-height);
@@ -583,7 +584,7 @@
                             <div class="tab-bar-clickable" data-tab-index="${tabIndex}" style="
                                 flex: 1;
                                 height: 22.5px;
-                                background: var(--bg-4);
+                                background: var(--color-9);
                                 border: var(--border-width) solid var(--border-color);
                                 border-radius: var(--card-radius);
                                 position: relative;
@@ -592,7 +593,7 @@
                                 transition: filter 0.2s;
                             ">
                                 <div style="
-                                    background: var(--bg-4);
+                                    background: var(--color-9);
                                     height: 100%;
                                     position: relative;
                                 ">

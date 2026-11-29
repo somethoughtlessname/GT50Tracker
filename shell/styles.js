@@ -25,6 +25,7 @@
             --accent: var(--color-4);    /* fill for checked/done when a tab has no color */
             --gold: #9a6b09;             /* complete */
             --check-off: var(--color-10);/* an unchecked square */
+            --page-ink: var(--bg-2);     /* text drawn straight on the page background */
             
             /* ========================================= */
             /* PRIMARY COLORS */
@@ -36,7 +37,7 @@
             /* ========================================= */
             /* BACKGROUND COLORS */
             /* ========================================= */
-            --bg-1: #efeadf;
+            --bg-1: #7a746a;
             --bg-2: #2b2620;
             --bg-3: #6b4a32;
             --bg-4: #8f7658;
@@ -50,6 +51,7 @@
             --color-2: #9a5b2e;      /* Orange (rust) */
             --color-3: #8a710f;      /* Yellow (mustard) */
             --color-4: #5b6633;      /* Green (olive) */
+            --color-11: #2e6560;     /* Teal */
             --color-5: #303d66;      /* Blue (navy) */
             --color-6: #66304c;      /* Purple (plum) */
             --color-7: #8c4f66;      /* Pink (rose) */
@@ -105,6 +107,13 @@
             --color-7-2: #703f52;    /* -20% brightness */
             --color-7-3: #542f3d;    /* -40% brightness */
             --color-7-4: #382029;    /* -60% brightness */
+            
+            /* ========================================= */
+            /* RAINBOW COLORS - TEAL VARIATIONS */
+            /* ========================================= */
+            --color-11-2: #25514d;   /* -20% brightness */
+            --color-11-3: #1c3d3a;   /* -40% brightness */
+            --color-11-4: #122826;   /* -60% brightness */
             
             /* ========================================= */
             /* RAINBOW COLORS - GRAY VARIATIONS */
@@ -376,11 +385,70 @@
         /* Summary bar edge shadow (same as the header's), see shell/summary.js */
         .gt-sum-shadow { position: absolute; height: 14px; pointer-events: none; opacity: 0; z-index: 9;
             background: linear-gradient(180deg, rgba(0,0,0,.32), rgba(0,0,0,.12) 40%, rgba(0,0,0,0)); }
+    
+        /* ========================================= */
+        /* CLASSIC STYLE (Settings > Colour style): the original GT50 colours */
+        /* ========================================= */
+        html.theme-classic {
+            --page-ink: #ffffff;
+            --primary: #5A8DB8;
+            --secondary: #3b82f6;
+            --accent: #08a971;
+            --bg-1: #243342;
+            --bg-2: #374151;
+            --bg-3: #0f1520;
+            --bg-4: #636B76;
+            --bg-5: #4a4a4a;
+            --bg-9: #374151;
+            --color-1: #C85A5A;
+            --color-2: #C7824A;
+            --color-3: #d4c956;
+            --color-4: #48a971;
+            --color-5: #5A8DB8;
+            --color-6: #8a7ca8;
+            --color-7: #B87390;
+            --color-8: #000000;
+            --color-9: #6b7280;
+            --color-10: #ffffff;
+            --color-1-2: #a04848;
+            --color-1-3: #783636;
+            --color-1-4: #502424;
+            --color-2-2: #9f683b;
+            --color-2-3: #774e2c;
+            --color-2-4: #4f341d;
+            --color-3-2: #aaa145;
+            --color-3-3: #7f7934;
+            --color-3-4: #555023;
+            --color-4-2: #3a875a;
+            --color-4-3: #2b6544;
+            --color-4-4: #1d442d;
+            --color-5-2: #487193;
+            --color-5-3: #36556e;
+            --color-5-4: #24384a;
+            --color-6-2: #6e6386;
+            --color-6-3: #534a65;
+            --color-6-4: #373243;
+            --color-7-2: #935c73;
+            --color-7-3: #6e4556;
+            --color-7-4: #4a2e3a;
+            --color-9-2: #565b66;
+            --color-9-3: #40444d;
+            --color-9-4: #2b2e33;
+            --font-color-1: #000000;
+            --font-color-2: #9ca3af;
+            --font-color-3: #ffffff;
+            --color-11: #3f9e98;
+            --color-11-2: #327e7a;
+            --color-11-3: #265f5b;
+            --color-11-4: #193f3d;
+        }
     `;
     
     // Inject CSS into document head
     const style = document.createElement('style');
     style.id = `injector-${INJECTOR_ID}`;
+    // the colour style picked in Settings, applied before anything draws
+    try { const st = JSON.parse(localStorage.getItem('gt50-tester-state')); if (st && st.settings && st.settings.theme === 'classic') document.documentElement.classList.add('theme-classic'); } catch (e) {}
     style.textContent = cssContent;
     document.head.appendChild(style);
 })();

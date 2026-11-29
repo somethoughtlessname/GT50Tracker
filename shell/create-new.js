@@ -47,11 +47,11 @@
     window.GT50Lib.CreateNew = {
         // ===== COLOR OPTIONS =====
         colors: [
-            { name: 'GRAY', variations: ['var(--color-9)', 'var(--color-9-2)', 'var(--color-9-3)', 'var(--color-9-4)'] },
             { name: 'RED', variations: ['var(--color-1)', 'var(--color-1-2)', 'var(--color-1-3)', 'var(--color-1-4)'] },
             { name: 'ORANGE', variations: ['var(--color-2)', 'var(--color-2-2)', 'var(--color-2-3)', 'var(--color-2-4)'] },
             { name: 'YELLOW', variations: ['var(--color-3)', 'var(--color-3-2)', 'var(--color-3-3)', 'var(--color-3-4)'] },
             { name: 'GREEN', variations: ['var(--color-4)', 'var(--color-4-2)', 'var(--color-4-3)', 'var(--color-4-4)'] },
+            { name: 'TEAL', variations: ['var(--color-11)', 'var(--color-11-2)', 'var(--color-11-3)', 'var(--color-11-4)'] },
             { name: 'BLUE', variations: ['var(--color-5)', 'var(--color-5-2)', 'var(--color-5-3)', 'var(--color-5-4)'] },
             { name: 'PURPLE', variations: ['var(--color-6)', 'var(--color-6-2)', 'var(--color-6-3)', 'var(--color-6-4)'] },
             { name: 'PINK', variations: ['var(--color-7)', 'var(--color-7-2)', 'var(--color-7-3)', 'var(--color-7-4)'] }
@@ -64,7 +64,7 @@
         name: '',
         selectedTemplate: 'custom',
         selectedImport: null,
-        currentColorIndex: 0, // Changed from 7 to 0 (GRAY is now first)
+        currentColorIndex: 0, // RED is first
         currentVariationIndex: 0, // 0=base, 1=-2, 2=-3, 3=-4
         cycleMode: false,
         autoSortByLastUpdated: false,
@@ -129,10 +129,10 @@ createEntry: function(state, nextId, currentComponents) {
         return pathEntry;
     }
     
-    // Safety check: ensure currentColorIndex is valid, default to 0 (GRAY) if not
+    // Safety check: ensure currentColorIndex is valid, default to 0 (RED) if not
     let colorIndex = state.currentColorIndex;
     if (typeof colorIndex !== 'number' || colorIndex < 0 || colorIndex >= this.colors.length) {
-        console.log('CreateNew.createEntry: Invalid color index, defaulting to 0 (GRAY)');
+        console.log('CreateNew.createEntry: Invalid color index, defaulting to 0 (RED)');
         colorIndex = 0;
         state.currentColorIndex = 0; // Update state for consistency
     }
@@ -213,7 +213,7 @@ createEntry: function(state, nextId, currentComponents) {
     state.name = '';
     state.selectedTemplate = 'custom';
     state.selectedImport = null;
-    state.currentColorIndex = 0; // Changed from 7 to 0 (GRAY is now first)
+    state.currentColorIndex = 0; // RED is first
     state.currentVariationIndex = 0; // Reset to base variation
     state.cycleMode = false;
     state.pathMode = false;
@@ -233,7 +233,7 @@ createEntry: function(state, nextId, currentComponents) {
     state.currentColorIndex < 0 || 
     state.currentColorIndex >= this.colors.length) {
     state.currentColorIndex = 0; // Changed from 7 to 0
-    console.log('CreateNew: Invalid currentColorIndex, defaulting to 0 (GRAY)');
+    console.log('CreateNew: Invalid currentColorIndex, defaulting to 0 (RED)');
 }
             
             console.log('CreateNew: Rendering with currentColorIndex =', state.currentColorIndex, '(' + this.colors[state.currentColorIndex].name + ')');

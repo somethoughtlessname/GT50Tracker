@@ -77,7 +77,7 @@
             st.title = single.name;
             st.tabs = st.tabs || { tabs: [], activeViewTab: 0, selectedBuildTab: 0 };
             st.tabComponents = (st.tabComponents && st.tabComponents.length) ? st.tabComponents : [[]];
-            st.color = st.color || 'GRAY';
+            st.color = st.color || 'RED';
             if (st.summaryChildNestProgressMode === '0') st.summaryChildNestProgressMode = null;
             const card = { id: Date.now() + Math.random(), type: single.type || 'nest', state: st, lastUpdated: Date.now() };
             if (card.type === 'cycle') st.isCycle = true;
@@ -279,7 +279,7 @@
                     tabs: cleanedNest.tabs,
                     tabComponents: cleanedNest.tabComponents,
                     // Include nest-level properties with defaults
-                    color: cleanedNest.color || 'GRAY',
+                    color: cleanedNest.color || 'RED',
                     autoSortByLastUpdated: cleanedNest.autoSortByLastUpdated !== undefined ? cleanedNest.autoSortByLastUpdated : false,
                     showSummary: showSummary,
                     summaryShowChildNestProgress: cleanedNest.summaryShowChildNestProgress !== undefined ? cleanedNest.summaryShowChildNestProgress : false,
@@ -879,7 +879,7 @@
                     }
                     appState.tabs = result.data.tabs;
                     appState.tabComponents = result.data.tabComponents;
-                    appState.color = result.data.color !== undefined ? result.data.color : 'GRAY';
+                    appState.color = result.data.color !== undefined ? result.data.color : 'RED';
                     appState.autoSortByLastUpdated = !!result.data.autoSortByLastUpdated;
                     appState.showSummary = !!result.data.showSummary;
                     appState.summaryShowChildNestProgress = !!result.data.summaryShowChildNestProgress;

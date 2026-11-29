@@ -430,6 +430,7 @@ html {
             if (saved) {
                 try {
                     const parsed = JSON.parse(saved);
+                    if (window.GT50NoGray) window.GT50NoGray(parsed);
                     if (parsed.nextId) nextId = parsed.nextId;
                     if (parsed.mainSort) state.mainSort = parsed.mainSort;
                     
@@ -1530,7 +1531,7 @@ html {
                                 nestState.name = pendingImportComponent.state.name;
                                 nestState.tabs = src.tabs || { tabs: [], activeViewTab: 0, selectedBuildTab: 0 };
                                 nestState.tabComponents = (src.tabComponents && src.tabComponents.length) ? src.tabComponents : [[]];
-                                nestState.color = 'GRAY';
+                                nestState.color = 'RED';
                                 nestState.autoSortByLastUpdated = !!src.autoSortByLastUpdated;
                                 nestState.showSummary = !!src.showSummary;
                                 // Keep the file's child nest progress setting (bars on child nest cards)
@@ -1714,6 +1715,7 @@ html {
         }
 
         function renderSettings() {
+    GT50Lib.Settings.applyTheme(state.settings);
     const settingsContainer = document.getElementById('settingsWindow');
     if (!settingsContainer) return;
     

@@ -176,7 +176,7 @@ padding-right: 135px;
                         padding: 0 12px;
                         font-size: 12px;
                         font-weight: 700;
-                        color: var(--bg-2);   /* ink: the label sits on the light page */
+                        color: var(--page-ink);   /* text drawn straight on the page */
                         text-transform: uppercase;
                         letter-spacing: 0.5px;
                         position: relative;

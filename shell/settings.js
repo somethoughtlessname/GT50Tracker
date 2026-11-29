@@ -19,6 +19,11 @@
             };
         },
         
+        // ===== COLOUR STYLE =====
+        applyTheme: function(state) {
+            document.documentElement.classList.toggle('theme-classic', !!state && state.theme === 'classic');
+        },
+        
         // ===== OPEN WINDOW =====
         open: function(state, onChange) {
             state.isOpen = true;
@@ -143,7 +148,7 @@ renderContent: function(container, settingsState, onChange, cardInfoState) {
             padding: 0 12px;
             font-size: 12px;
             font-weight: 700;
-            color: var(--bg-2);   /* ink: the label sits on the light page */
+            color: var(--page-ink);   /* text drawn straight on the page */
             text-transform: uppercase;
             letter-spacing: 0.5px;
             position: relative;
@@ -151,6 +156,48 @@ renderContent: function(container, settingsState, onChange, cardInfoState) {
         ">APP SETTINGS</div>
     `;
     container.appendChild(dividerCard);
+    
+    // CLASSIC COLOURS: off = the current standard colours, on = the original GT50 colours
+    const classicOn = settingsState.theme === 'classic';
+    const themeCard = document.createElement('div');
+    themeCard.style.cssText = `
+        background: var(--bg-2);
+        border: var(--border-width) solid var(--border-color);
+        border-radius: var(--card-radius);
+        height: var(--card-height);
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+        margin-bottom: var(--margin);
+    `;
+    themeCard.innerHTML = `
+        <div style="
+            width: var(--square-section);
+            height: 100%;
+            background: ${classicOn ? 'var(--color-4)' : 'var(--color-10)'};
+            border-right: var(--border-width) solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 700;
+            color: ${classicOn ? 'var(--color-10)' : 'var(--color-4)'};
+            cursor: pointer;
+        " data-action="toggle-classic">✓</div>
+        <div style="
+            flex: 1;
+            padding: 0 var(--text-padding-left);
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--font-color-3);
+        ">Classic Colours</div>
+    `;
+    themeCard.querySelector('[data-action="toggle-classic"]').onclick = () => {
+        settingsState.theme = classicOn ? 'standard' : 'classic';
+        window.GT50Lib.Settings.applyTheme(settingsState);
+        onChange();
+    };
+    container.appendChild(themeCard);
     
     // SECOND CARD: Tier Dropdown Checkboxes Toggle
     const tierToggleCard = document.createElement('div');

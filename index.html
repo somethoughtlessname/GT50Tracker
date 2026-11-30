@@ -2282,6 +2282,7 @@ function renderNestEditWindow() {
             renderCreateNew();
             renderNestEditWindow()
             
+            if (window.GT50 && GT50.NestMap) GT50.NestMap.off();   // the map grid is the page background only while a map shows
             if (activeMode === 'build') {
                 renderBuild();
             } else {

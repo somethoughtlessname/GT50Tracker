@@ -10,7 +10,7 @@
     // The map works on the cards themselves, so STANDARD shows the same progress.
     window.GT50 = window.GT50 || {};
 
-    const RS = 26, COLS = 3, CW = 120, RH = 200, SNAP = 20;
+    const RS = 19, COLS = 4, CW = 100, RH = 80, SNAP = 20;
     const ROADC = 'var(--color-5)', FILLD = 'var(--color-4)', LATER = 'var(--bg-2)', UNF = '#8a8378';
     const PER = 4, ROWQ = 96, HEADQ = 70, FOOTQ = 44, LROW = 54;
     const TYPES = ['divider', 'list', 'checklist', 'threshold', 'progress', 'radio'];
@@ -70,7 +70,14 @@
             ${Array.from({ length: n2 }, (_, j) => `<path d="M ${wedge(j / n2, (j + 1) / n2)} Z" fill="${col(j)}"/>`).join('')}
             ${n2 <= 30 ? Array.from({ length: n2 }, (_, j) => { const [x, y] = at(j / n2); return `<line x2="${x.toFixed(2)}" y2="${y.toFixed(2)}" stroke="#000" stroke-width="1.6"/>`; }).join('') : ''}</g>`;
     }
-    const wrap2 = (s, max) => { const w = s.split(' '), out = ['']; w.forEach(x => { const l = out[out.length - 1]; if ((l + ' ' + x).trim().length > max && out.length < 2) out.push(x); else out[out.length - 1] = (l + ' ' + x).trim(); }); if (out[1] && out[1].length > max) out[1] = out[1].slice(0, max - 1) + '…'; return out; };
+    // a name in up to three lines, broken between words (a word too long for a line is split), the last line cut with …
+    function wrap(s, max, rows) {
+        const words = String(s).split(/\s+/).filter(Boolean).flatMap(w => w.length > max ? (w.match(new RegExp('.{1,' + (max - 1) + '}', 'g')) || [w]).map((p, i, a) => i < a.length - 1 ? p + '-' : p) : [w]);
+        const out = [];
+        words.forEach(w => { const l = out[out.length - 1]; if (l !== undefined && (l + ' ' + w).length <= max) out[out.length - 1] = l + ' ' + w; else out.push(w); });
+        if (out.length > rows) { out.length = rows; out[rows - 1] = out[rows - 1].slice(0, max - 1).replace(/\s+$/, '') + '…'; }
+        return out;
+    }
     const TICKP = 'M -7 0.5 l 4.5 4.5 l 9.5 -9.5';
     function stop(c, i, st) {
         const r = RS, dn = st === 'done', div = isDiv(c), multi = !div && sections(c) > 0;
@@ -81,7 +88,7 @@
         return `<circle r="${r + 4}" fill="#000" opacity=".001"/>
             <circle r="${r}" fill="${multi && !dn ? LATER : fill}" stroke="#000" stroke-width="3"/>
             ${multi ? rim(c, i, r) : ''}${core}${mark}
-            <text class="jjnm-lbl" y="${r + 15}" text-anchor="middle" font-size="11" font-weight="800">${wrap2(title(c), 14).map((l, k) => `<tspan x="0" dy="${k ? 12 : 0}">${esc(l)}</tspan>`).join('')}</text>`;
+            <text class="jjnm-lbl" y="${r + 13}" text-anchor="middle" font-size="10" font-weight="800">${wrap(title(c), 15, 3).map((l, k) => `<tspan x="0" dy="${k ? 11 : 0}">${esc(l)}</tspan>`).join('')}</text>`;
     }
 
     // ----- the road -----
@@ -89,7 +96,7 @@
     function roadSeg(a, b) {
         if (Math.abs(a.y - b.y) < 30) return `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
         const right = a.x > (COLS - 1) * CW / 2;
-        return `M ${a.x} ${a.y} A 56 ${Math.abs(b.y - a.y) / 2} 0 0 ${right ? 1 : 0} ${b.x} ${b.y}`;
+        return `M ${a.x} ${a.y} A 30 ${Math.abs(b.y - a.y) / 2} 0 0 ${right ? 1 : 0} ${b.x} ${b.y}`;
     }
     let MEAS = null;
     function measure(d) {
@@ -224,11 +231,16 @@
         if (key !== M.key) { M.key = key; M.trav = null; M.anim = null; M.split = null; M.qTrav = null; M.first = true; }
         const list = components.filter(c => TYPES.includes(c.type));
         if (!list.length) { container.innerHTML = '<div class="jjnm-empty">NO MISSIONS ON THIS TAB</div>'; return; }
-        const pos = list.map((_, i) => place(i));
+        // each card takes the next place on the road; a divider (a new act or chapter) always sits at the left
+        // edge, at either end of the loop there, so the road runs on empty to get there
+        const slot = []; let at0 = 0;
+        list.forEach((c, i) => { if (isDiv(c) && i > 0) while (place(at0).x !== 0) at0++; slot.push(at0++); });
+        const pos = slot.map(place);
+        const roadTo = (j) => { let d = ''; for (let q = slot[j]; q < slot[j + 1]; q++) { const part = roadSeg(place(q), place(q + 1)); d += q === slot[j] ? part : ' ' + part.replace(/^M [^A-Z]*/, ''); } return d; };
         const st = statuses(list), A = M.anim; M.anim = null;
         // the road: travelled (both ends done) is solid blue, the rest dotted; changes draw on at one steady speed
         const f = flow(list);
-        const segs = list.slice(1).map((c, j) => ({ i: j + 1, d: roadSeg(pos[j], pos[j + 1]), on: !!(f[j] && f[j + 1]) }));
+        const segs = list.slice(1).map((c, j) => ({ i: j + 1, d: roadTo(j), on: !!(f[j] && f[j + 1]) }));
         const grow = A ? segs.filter(g => g.on && !A.trav.has(g.i)) : [], shrink = A ? segs.filter(g => !g.on && A.trav.has(g.i)).reverse() : [];
         const dist = [...grow, ...shrink].reduce((t, g) => t + measure(g.d), 0), v = Math.max(0.55, dist / 2400);
         const tim = new Map(), at = new Map(); let t = 0;
@@ -251,17 +263,16 @@
         });
         // fit the width; the page scrolls up and down
         const vw = container.clientWidth || window.innerWidth, m = RS + 40;
-        const bx0 = -m, bx1 = (Math.min(COLS, list.length) - 1) * CW + m, by0 = -m + 10, by1 = pos[pos.length - 1].y + m + 10;
+        const bx0 = -m, bx1 = (Math.min(COLS, slot[slot.length - 1] + 1) - 1) * CW + m, by0 = -RS - 14, by1 = pos[pos.length - 1].y + RS + 54;
         const z = Math.min(1.3, vw / (bx1 - bx0)), VW = vw / z, VH = by1 - by0;
         const ox = (bx0 + bx1) / 2 - VW / 2, oy = by0, H = VH * z;
         const svg = `<svg class="jjnm-road" width="${vw}" height="${H}" viewBox="${ox} ${oy} ${VW} ${VH}">
-            <defs><pattern id="jjnm-grid" x="0" y="0" width="${SNAP}" height="${SNAP}" patternUnits="userSpaceOnUse"><path d="M ${SNAP} 0 L 0 0 0 ${SNAP}" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="1"/></pattern></defs>
-            <rect x="${ox}" y="${oy}" width="${VW}" height="${VH}" fill="url(#jjnm-grid)"/>${lines}${boxes}</svg>`;
+${lines}${boxes}</svg>`;
         const si = M.split !== null ? list.indexOf(M.split) : -1;
         if (si < 0) M.split = null;
         const num = c => list.filter(x => !isDiv(x)).indexOf(c) + 1;
         if (si >= 0) {
-            const c = list[si], HS = splitH(c), sy = Math.round((pos[si].y - oy + RS + 44) * z);
+            const c = list[si], HS = splitH(c), sy = Math.round((pos[si].y - oy + RS + 48) * z);
             container.innerHTML = `<div class="jjnm ${M.splitAnim ? '' : 'open'}" style="height:${H + HS}px;--hs:${HS}px">
                 <div class="half top" style="height:${sy}px">${svg}</div>
                 <div class="half bot" style="top:${sy}px;height:${H - sy}px"><div class="shift" style="top:${-sy}px">${svg}</div></div>
@@ -269,6 +280,12 @@
             if (M.splitAnim) { M.splitAnim = false; const el = container.firstChild; el.offsetHeight; requestAnimationFrame(() => el.classList.add('open')); }
         } else container.innerHTML = `<div class="jjnm" style="height:${H}px">${svg}</div>`;
         const root = container.firstChild;
+        // the grid is the page's own background, lined up with the stops, so it runs to the very bottom of the page
+        const r0 = root.getBoundingClientRect(), gs = SNAP * z, mod = v => ((v % gs) + gs) % gs;
+        const b = document.body.style;
+        b.backgroundImage = 'linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px)';
+        b.backgroundSize = gs + 'px ' + gs + 'px';
+        b.backgroundPosition = mod(r0.left + window.scrollX - ox * z - 0.5) + 'px ' + mod(r0.top + window.scrollY - oy * z - 0.5) + 'px';
 
         // opening on the next mission
         if (M.first) {
@@ -339,5 +356,8 @@
         container.appendChild(row);
     }
 
-    window.GT50.NestMap = { render, renderSwitch };
+    // the app calls this before every draw; the map puts the grid back when it draws
+    function off() { const b = document.body.style; b.backgroundImage = b.backgroundSize = b.backgroundPosition = ''; }
+
+    window.GT50.NestMap = { render, renderSwitch, off };
 })();

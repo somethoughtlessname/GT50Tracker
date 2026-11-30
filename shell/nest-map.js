@@ -10,7 +10,7 @@
     // The map works on the cards themselves, so STANDARD shows the same progress.
     window.GT50 = window.GT50 || {};
 
-    const RS = 19, COLS = 4, CW = 100, RH = 80, SNAP = 20;
+    const RS = 19, COLS = 4, CW = 100, RH = 75, SNAP = 25;
     const ROADC = 'var(--color-5)', FILLD = 'var(--color-4)', LATER = 'var(--bg-2)', UNF = '#8a8378';
     const PER = 4, ROWQ = 96, HEADQ = 70, FOOTQ = 44, LROW = 54;
     const TYPES = ['divider', 'list', 'checklist', 'threshold', 'progress', 'radio'];
@@ -92,11 +92,16 @@
     }
 
     // ----- the road -----
-    const place = i => { const r = Math.floor(i / COLS), c = i % COLS; return { x: r % 2 ? (COLS - 1 - c) * CW : c * CW, y: r * RH }; };
+    // rows of 4 then 3, the 3s sitting in the gaps of the 4s; left to right, then back right to left
+    const place = i => {
+        const p = Math.floor(i / (2 * COLS - 1)), q = i % (2 * COLS - 1);
+        return q < COLS ? { x: q * CW, y: 2 * p * RH } : { x: (COLS - 1.5 - (q - COLS)) * CW, y: (2 * p + 1) * RH };
+    };
     function roadSeg(a, b) {
         if (Math.abs(a.y - b.y) < 30) return `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
-        const right = a.x > (COLS - 1) * CW / 2;
-        return `M ${a.x} ${a.y} A 30 ${Math.abs(b.y - a.y) / 2} 0 0 ${right ? 1 : 0} ${b.x} ${b.y}`;
+        // the turn at a row's end: one smooth loop out past the end stop
+        const right = a.x > (COLS - 1) * CW / 2, ex = right ? Math.max(a.x, b.x) + 42 : Math.min(a.x, b.x) - 42;
+        return `M ${a.x} ${a.y} C ${ex} ${a.y}, ${ex} ${b.y}, ${b.x} ${b.y}`;
     }
     let MEAS = null;
     function measure(d) {
@@ -231,10 +236,10 @@
         if (key !== M.key) { M.key = key; M.trav = null; M.anim = null; M.split = null; M.qTrav = null; M.first = true; }
         const list = components.filter(c => TYPES.includes(c.type));
         if (!list.length) { container.innerHTML = '<div class="jjnm-empty">NO MISSIONS ON THIS TAB</div>'; return; }
-        // each card takes the next place on the road; a divider (a new act or chapter) always sits at the left
-        // edge, at either end of the loop there, so the road runs on empty to get there
+        // each card takes the next place on the road; a divider (a new act or chapter) always starts a row at the
+        // left, at the bottom of the loop there, so the road runs on empty to get there
         const slot = []; let at0 = 0;
-        list.forEach((c, i) => { if (isDiv(c) && i > 0) while (place(at0).x !== 0) at0++; slot.push(at0++); });
+        list.forEach((c, i) => { if (isDiv(c) && i > 0) while (at0 % (2 * COLS - 1) !== 0) at0++; slot.push(at0++); });
         const pos = slot.map(place);
         const roadTo = (j) => { let d = ''; for (let q = slot[j]; q < slot[j + 1]; q++) { const part = roadSeg(place(q), place(q + 1)); d += q === slot[j] ? part : ' ' + part.replace(/^M [^A-Z]*/, ''); } return d; };
         const st = statuses(list), A = M.anim; M.anim = null;
@@ -263,7 +268,7 @@
         });
         // fit the width; the page scrolls up and down
         const vw = container.clientWidth || window.innerWidth, m = RS + 40;
-        const bx0 = -m, bx1 = (Math.min(COLS, slot[slot.length - 1] + 1) - 1) * CW + m, by0 = -RS - 14, by1 = pos[pos.length - 1].y + RS + 54;
+        const bx0 = -m, bx1 = Math.max(...pos.map(q => q.x)) + m, by0 = -RS - 14, by1 = pos[pos.length - 1].y + RS + 54;
         const z = Math.min(1.3, vw / (bx1 - bx0)), VW = vw / z, VH = by1 - by0;
         const ox = (bx0 + bx1) / 2 - VW / 2, oy = by0, H = VH * z;
         const svg = `<svg class="jjnm-road" width="${vw}" height="${H}" viewBox="${ox} ${oy} ${VW} ${VH}">

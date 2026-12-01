@@ -1418,6 +1418,13 @@ html {
             if (moveMode.active || cloneMode.active || pendingImportComponent) return null;
             return n;
         }
+        // A nest with the mini map turned on in its settings (its own setting, in STANDARD and MAP)
+        function miniMapNest() {
+            const n = getCurrentNest();
+            if (!n || !n.state || !n.state.miniMap || activeMode !== 'view') return null;
+            if (moveMode.active || cloneMode.active || pendingImportComponent) return null;
+            return n;
+        }
 
         function renderTabs() {
             const tabsContainer = document.getElementById('frozenTabs');
@@ -2004,6 +2011,7 @@ function renderNestEditWindow() {
                         openEditNest.state.color = backup.color;
                         openEditNest.state.autoSortByLastUpdated = backup.autoSortByLastUpdated;
                         openEditNest.state.mapView = backup.mapView;
+                        openEditNest.state.miniMap = backup.miniMap;
                         openEditNest.state.showSummary = backup.showSummary;
                         openEditNest.state.summaryDisplayMode = backup.summaryDisplayMode;
                         openEditNest.state.summaryShowChildNestProgress = backup.summaryShowChildNestProgress;
@@ -2123,6 +2131,7 @@ function renderNestEditWindow() {
                         openEditNest.state.color = backup.color;
                         openEditNest.state.autoSortByLastUpdated = backup.autoSortByLastUpdated;
                         openEditNest.state.mapView = backup.mapView;
+                        openEditNest.state.miniMap = backup.miniMap;
                         openEditNest.state.showSummary = backup.showSummary;
                         openEditNest.state.summaryDisplayMode = backup.summaryDisplayMode;
                         openEditNest.state.summaryShowChildNestProgress = backup.summaryShowChildNestProgress;
@@ -2895,7 +2904,7 @@ if (mapNest && mapNest.state.viewMode === 'map' && GT50.NestMap) {
     const tabs = getCurrentTabs();
     const body = document.createElement('div');
     container.appendChild(body);
-    GT50.NestMap.render(body, components, mapNest.id + ':' + (tabs.tabs.activeViewTab || 0), render);
+    GT50.NestMap.render(body, components, mapNest.id + ':' + (tabs.tabs.activeViewTab || 0), render, { strip: !!mapNest.state.miniMap });
     return;
 }
 
@@ -3037,6 +3046,9 @@ components.forEach((component, componentIndex) => {
     container.appendChild(componentWrapper);
 }
             });
+            
+            // the mini map along the bottom (a nest setting)
+            if (miniMapNest() && GT50.NestMap) GT50.NestMap.renderStrip(container, components);
             
             // INJECT SEARCH BAR AT THE END
 if (GT50Lib.Search) {

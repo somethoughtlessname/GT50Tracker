@@ -183,6 +183,8 @@
             @keyframes jjnmUndraw { from { stroke-dasharray: 1 2; } to { stroke-dasharray: 0 2; } }
             @keyframes jjnmPop { from { background: var(--bg-2); color: var(--color-9); } }
             @keyframes jjnmFade { from { opacity: 1; } to { opacity: 0; } }
+            @keyframes jjnmSD { from { stroke-dasharray: 0 var(--g); } }
+            @keyframes jjnmSU { to { stroke-dasharray: 0 var(--g); } }
             .jjnm { position: relative; width: 100%; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
             .jjnm svg.jjnm-road { display: block; }
             .jjnm-lbl { fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.55); stroke-width: 3px; stroke-linejoin: round; }
@@ -224,6 +226,8 @@
             .jjnm .qrad { flex: none; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; border: var(--border-width) solid #000; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; }
             .jjnm .qitem.done .qrad { background: var(--gold); }
             .jjnm-switch .gt-tab.active::before { background: var(--tab-color); }
+            .jjnm-strip { position: fixed; left: 0; right: 0; bottom: 0; height: ${SH}px; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); background: var(--bg-3); border-top: var(--border-width) solid #000; box-shadow: 0 -4px 12px rgba(0,0,0,.35); z-index: 50; touch-action: none; }
+            .jjnm-strip svg { display: block; }
         `;
         document.head.appendChild(st);
     }
@@ -231,7 +235,7 @@
     // ----- the map -----
     // components: the open tab's cards; key: which nest and tab (a new key starts at the next mission);
     // onChange: the app's redraw (it saves too)
-    function render(container, components, key, onChange) {
+    function render(container, components, key, onChange, opts) {
         css();
         if (key !== M.key) { M.key = key; M.trav = null; M.anim = null; M.split = null; M.qTrav = null; M.first = true; }
         const list = components.filter(c => TYPES.includes(c.type));
@@ -285,6 +289,13 @@ ${lines}${boxes}</svg>`;
             if (M.splitAnim) { M.splitAnim = false; const el = container.firstChild; el.offsetHeight; requestAnimationFrame(() => el.classList.add('open')); }
         } else container.innerHTML = `<div class="jjnm" style="height:${H}px">${svg}</div>`;
         const root = container.firstChild;
+        if (opts && opts.strip) {
+            const segAnim = new Map(); segs.forEach(g => { const tm = tim.get(g); if (tm) segAnim.set(g.i, [tm[0], tm[1], g.on]); });
+            strip(container, list, st, f, { seg: segAnim, at, total, old: A ? A.st : null }, i => {
+                const y = root.getBoundingClientRect().top + window.scrollY + (pos[i].y - oy) * z;
+                window.scrollTo(0, Math.max(0, y - stripMid()));
+            });
+        }
         // the grid is the page's own background, lined up with the stops, so it runs to the very bottom of the page
         const r0 = root.getBoundingClientRect(), gs = SNAP * z, mod = v => ((v % gs) + gs) % gs;
         const b = document.body.style;
@@ -361,8 +372,81 @@ ${lines}${boxes}</svg>`;
         container.appendChild(row);
     }
 
+    // ----- the mini map: the whole road sideways along the bottom of the window -----
+    // one even wave, up and down with a round loop at each end, every stop spaced evenly along it. It shows the
+    // same progress as the map (and draws on in step with it); tap or drag along it to go to that stop.
+    // A nest setting of its own: it shows in STANDARD as well as MAP.
+    const SH = 56;     // the same height as the app's footer
+    function stripMid() {
+        const t = Math.max(...['frozenHeader', 'frozenTabs'].map(id => { const e = document.getElementById(id); return e ? e.getBoundingClientRect().bottom : 0; }));
+        return (t + window.innerHeight - SH) / 2;
+    }
+    function waveOf(n, W) {
+        const pad = 12, H = SH - 3;
+        const build = C => { const dx = (W - 2 * pad) / (C - 1), ry = Math.min(dx / 2, (H - 12) / 2 - 2), y1 = 6 + ry, y2 = H - 6 - ry; let d = `M ${pad} ${y1}`;
+            for (let k = 0; k < C; k++) { const x = pad + k * dx, down = k % 2 === 0;
+                d += ` L ${x} ${down ? y2 : y1}`;
+                if (k < C - 1) d += ` A ${dx / 2} ${ry} 0 0 ${down ? 0 : 1} ${x + dx} ${down ? y2 : y1}`; }
+            return d; };
+        // as many up-and-down runs (7-30px apart) as put the stops about 10px apart
+        let C = Math.max(2, Math.ceil((W - 2 * pad) / 30) + 1), best = null;
+        for (let c = 2; c <= 80; c++) { const dxc = (W - 2 * pad) / (c - 1); if (dxc > 30) continue; if (dxc < 7) break;
+            const score = Math.abs(measure(build(c)) / Math.max(1, n - 1) - 10.5);
+            if (best === null || score < best) { best = score; C = c; } }
+        const d = build(C), L = measure(d), e = 2, s = Array.from({ length: n }, (_, i) => n > 1 ? e + i * (L - 2 * e) / (n - 1) : L / 2);
+        const pt = s.map(v => { const p = MEAS.firstChild.getPointAtLength(v); return { x: p.x, y: p.y }; });
+        return { d, L, s, pt };
+    }
+    function strip(container, list, st, f, an, jump) {
+        const W = window.innerWidth, wave = waveOf(list.length, W);
+        let road = `<path d="${wave.d}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.5 3.5"/>`, dots = '';
+        list.forEach((c, i) => { if (!i) return; const on = f[i - 1] && f[i], a = an && an.seg.get(i);
+            if (!(on || a)) return;
+            const s0 = wave.s[i - 1], len = wave.s[i] - s0;
+            road += `<path d="${wave.d}" fill="none" stroke="${ROADC}" stroke-width="2.6" stroke-linecap="round" style="--g:${2 * wave.L}px;stroke-dasharray:${len}px ${2 * wave.L}px;stroke-dashoffset:${-s0}px;${a ? `animation:${a[2] ? 'jjnmSD' : 'jjnmSU'} ${a[1]}ms linear ${a[0]}ms both` : ''}"/>`; });
+        list.forEach((c, i) => { const q = wave.pt[i];
+            if (isDiv(c)) { dots += `<circle cx="${q.x}" cy="${q.y}" r="5" fill="var(--color-6)" stroke="#000" stroke-width="1.2"/><text x="${q.x}" y="${q.y + 2.3}" text-anchor="middle" font-size="6.5" font-weight="900" fill="#fff">${esc((title(c).match(/\d+/) || [])[0] || '')}</text>`; return; }
+            const dot = (k, extra) => { const fill = k === 'done' ? (sections(c) ? 'var(--gold)' : FILLD) : k === 'available' ? '#fff' : LATER;
+                return `<circle cx="${q.x}" cy="${q.y}" r="${k === 'available' ? 3.8 : 3.3}" fill="${fill}" stroke="${k === 'available' ? 'var(--gold)' : '#000'}" stroke-width="${k === 'available' ? 1.6 : 1}" ${extra || ''}/>`; };
+            dots += dot(st[i]);
+            // a mission with steps (threshold, checklist, counter…) shows how far along it is as a pie
+            const n2 = sections(c);
+            if (n2 && st[i] !== 'done') {
+                const t2 = c.type, s2 = c.state, k = t2 === 'progress' ? Math.min(+s2.current || 0, n2) : t2 === 'radio' ? 0 : (s2.items || []).filter(x => x.completed).length;
+                const need = t2 === 'threshold' ? Math.max(1, Math.min(+s2.number1 || n2, n2)) : n2, fr = Math.min(1, k / need);
+                if (fr > 0) { const R = 2.6, a = -Math.PI / 2 + fr * 2 * Math.PI;
+                    dots += fr >= 1 ? `<circle cx="${q.x}" cy="${q.y}" r="${R}" fill="${FILLD}"/>`
+                        : `<path d="M ${q.x} ${q.y} L ${q.x} ${q.y - R} A ${R} ${R} 0 ${fr > 0.5 ? 1 : 0} 1 ${(q.x + R * Math.cos(a)).toFixed(2)} ${(q.y + R * Math.sin(a)).toFixed(2)} Z" fill="${FILLD}"/>`; }
+            }
+            // a stop that changed keeps its old look until the road reaches it
+            if (an && an.old && an.old[i] !== undefined && an.old[i] !== st[i]) dots += dot(an.old[i], `style="pointer-events:none;animation:jjnmFade 260ms ease ${an.at.has(i) ? an.at.get(i) : an.total}ms both"`); });
+        const el = document.createElement('div');
+        el.className = 'jjnm-strip';
+        el.innerHTML = `<svg width="${W}" height="${SH - 3}">${road}${dots}</svg>`;
+        const foot = document.getElementById('frozenFooter'), fh = foot && foot.offsetHeight ? Math.max(0, window.innerHeight - foot.getBoundingClientRect().top) : 0;
+        el.style.bottom = fh + 'px';
+        container.appendChild(el);
+        const sp = document.createElement('div'); sp.style.height = (SH + 8) + 'px'; container.appendChild(sp);
+        // tap or drag: go to the stop nearest the finger
+        const go = (x, y) => { const box = el.getBoundingClientRect();
+            let best = 0, bd = 1e9; wave.pt.forEach((q, i) => { const dd = (q.x - x) ** 2 + ((q.y - (y - box.top)) / 3) ** 2; if (dd < bd) { bd = dd; best = i; } });
+            jump(best); };
+        el.onpointerdown = e => { el.setPointerCapture(e.pointerId); go(e.clientX, e.clientY);
+            el.onpointermove = ev => go(ev.clientX, ev.clientY); el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; }; };
+    }
+    // in STANDARD: the same strip over the cards; tapping scrolls to that card
+    function renderStrip(container, components) {
+        css();
+        const list = components.filter(c => TYPES.includes(c.type));
+        if (list.length < 2) return;
+        strip(container, list, statuses(list), flow(list), null, i => {
+            const k = components.indexOf(list[i]), el = container.querySelector(`[data-component-index="${k}"]`);
+            if (el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY + el.offsetHeight / 2 - stripMid()));
+        });
+    }
+
     // the app calls this before every draw; the map puts the grid back when it draws
     function off() { const b = document.body.style; b.backgroundImage = b.backgroundSize = b.backgroundPosition = ''; }
 
-    window.GT50.NestMap = { render, renderSwitch, off };
+    window.GT50.NestMap = { render, renderSwitch, renderStrip, off };
 })();

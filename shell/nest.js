@@ -1015,6 +1015,7 @@
                     color: state.color,
                     autoSortByLastUpdated: state.autoSortByLastUpdated,
                     mapView: state.mapView,
+                    miniMap: state.miniMap,
                     showSummary: state.showSummary,
                     summaryDisplayMode: state.summaryDisplayMode,
                     summaryShowChildNestProgress: state.summaryShowChildNestProgress,
@@ -1370,6 +1371,15 @@
                     <div style="flex: 1; background: var(--bg-4); height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;">
                         <div style="font-size: 12px; font-weight: 700; color: var(--color-10); text-transform: uppercase;">Map View</div>
                         <div style="font-size: 10px; font-weight: 700; color: var(--color-10); opacity: 0.7; margin-top: 2px; text-align: center; line-height: 1.2;">Adds a Standard / Map switch to this nest</div>
+                    </div>
+                </div>
+                
+<!-- Mini Map: the whole road sideways along the bottom of the window -->
+                <div data-action="toggle-mini-map" style="background: var(--bg-2); border: var(--border-width) solid var(--border-color); border-radius: var(--card-radius); height: var(--card-height); display: flex; align-items: center; margin-bottom: var(--margin); overflow: hidden; cursor: pointer;">
+                    <div style="width: var(--square-section); height: 100%; flex-shrink: 0; background: ${state.miniMap ? 'var(--color-5)' : 'var(--color-10)'}; border-right: var(--border-width) solid var(--border-color); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: ${state.miniMap ? 'var(--color-10)' : 'var(--color-5)'};">${state.miniMap ? '✓' : ''}</div>
+                    <div style="flex: 1; background: var(--bg-4); height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                        <div style="font-size: 12px; font-weight: 700; color: var(--color-10); text-transform: uppercase;">Mini Map</div>
+                        <div style="font-size: 10px; font-weight: 700; color: var(--color-10); opacity: 0.7; margin-top: 2px; text-align: center; line-height: 1.2;">The whole road along the bottom of this nest</div>
                     </div>
                 </div>
                 
@@ -2125,6 +2135,10 @@
                     onChange();
                 };
             }
+            
+            // Mini map toggle
+            const miniMapBtn = contentContainer.querySelector('[data-action="toggle-mini-map"]');
+            if (miniMapBtn) miniMapBtn.onclick = () => { state.miniMap = !state.miniMap; onChange(); };
             
             // Auto sort toggle (checkmark button only)
             const autoSortBtn = contentContainer.querySelector('[data-action="toggle-auto-sort"]');

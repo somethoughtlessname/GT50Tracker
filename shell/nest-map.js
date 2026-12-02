@@ -17,13 +17,14 @@
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     // what the map remembers between draws (the app redraws everything after each change)
-    const M = { key: null, trav: null, anim: null, split: null, splitAnim: false, qTrav: null, first: true };
+    const M = { sKey: null, sPrev: null, free: false, lk: [], key: null, trav: null, anim: null, split: null, splitAnim: false, qTrav: null, first: true };
 
     // ----- the cards as missions -----
     const isDiv = c => c.type === 'divider';
     const title = c => (c.state && (c.state.title || c.state.name)) || 'Untitled';
     const picked = c => { const s = c.state.selectedIndex; return s === undefined ? null : s; };
     function done(c) {
+        if (c.type === 'tierstep') return (+c._t.card.state.current || 0) >= c._t.cum;
         const d = GT50.getType && GT50.getType(c.type);
         try { return !!(d && d.info(c.state).done); } catch (e) { return false; }
     }
@@ -183,6 +184,8 @@
             @keyframes jjnmUndraw { from { stroke-dasharray: 1 2; } to { stroke-dasharray: 0 2; } }
             @keyframes jjnmPop { from { background: var(--bg-2); color: var(--color-9); } }
             @keyframes jjnmFade { from { opacity: 1; } to { opacity: 0; } }
+            @keyframes jjnmIn { from { opacity: 0; } to { opacity: 1; } }
+            @keyframes jjnmRing { from { stroke-dasharray: 0 2; } to { stroke-dasharray: 1.1 2; } }
             @keyframes jjnmSD { from { stroke-dasharray: 0 var(--g); } }
             @keyframes jjnmSU { to { stroke-dasharray: 0 var(--g); } }
             .jjnm { position: relative; width: 100%; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -289,13 +292,10 @@ ${lines}${boxes}</svg>`;
             if (M.splitAnim) { M.splitAnim = false; const el = container.firstChild; el.offsetHeight; requestAnimationFrame(() => el.classList.add('open')); }
         } else container.innerHTML = `<div class="jjnm" style="height:${H}px">${svg}</div>`;
         const root = container.firstChild;
-        if (opts && opts.strip) {
-            const segAnim = new Map(); segs.forEach(g => { const tm = tim.get(g); if (tm) segAnim.set(g.i, [tm[0], tm[1], g.on]); });
-            strip(container, list, st, f, { seg: segAnim, at, total, old: A ? A.st : null }, i => {
-                const y = root.getBoundingClientRect().top + window.scrollY + (pos[i].y - oy) * z;
-                window.scrollTo(0, Math.max(0, y - stripMid()));
-            });
-        }
+        if (opts && opts.strip) mini(container, components, key, opts.free, (c, mid) => {
+            const k = list.indexOf(c); if (k < 0) return;
+            const y = root.getBoundingClientRect().top + window.scrollY + (pos[k].y - oy) * z;
+            window.scrollTo(0, Math.max(0, y - mid)); });
         // the grid is the page's own background, lined up with the stops, so it runs to the very bottom of the page
         const r0 = root.getBoundingClientRect(), gs = SNAP * z, mod = v => ((v % gs) + gs) % gs;
         const b = document.body.style;
@@ -375,11 +375,289 @@ ${lines}${boxes}</svg>`;
     // ----- the mini map: the whole road sideways along the bottom of the window -----
     // one even wave, up and down with a round loop at each end, every stop spaced evenly along it. It shows the
     // same progress as the map (and draws on in step with it); tap or drag along it to go to that stop.
-    // A nest setting of its own: it shows in STANDARD as well as MAP.
+    // A nest setting of its own: it shows in STANDARD as well as MAP. The first tab is one even wave; the other
+    // tabs are free: missions that belong together (a tier card's tiers, or cards marked to group) gather into
+    // clusters laid out by the cluster patterns, the rest stand alone in little columns.
     const SH = 56;     // the same height as the app's footer
-    function stripMid() {
-        const t = Math.max(...['frozenHeader', 'frozenTabs'].map(id => { const e = document.getElementById(id); return e ? e.getBoundingClientRect().bottom : 0; }));
-        return (t + window.innerHeight - SH) / 2;
+    // which cards join the card before them: the first tab is one road; on the others a card stands alone unless
+    // marked to follow the card before it (mapLink)
+    const links = (list, free) => list.map((c, i) => i > 0 && (!free || (!!c.state.mapLink && !isDiv(c) && !isDiv(list[i - 1]))));
+    function sFlow(list, lk) { const out = []; list.forEach((c, i) => out.push(isDiv(c) ? (!lk[i] || out[i - 1]) : done(c))); return out; }
+    function sStatuses(list, lk, free) {
+        const f = sFlow(list, lk), lone = i => free && !lk[i] && !lk[i + 1];
+        return list.map((c, i) => f[i] && !isDiv(c) ? 'done' : isDiv(c) ? (f[i] ? 'done' : 'later') : lone(i) ? 'later' : (!lk[i] || f[i - 1]) ? 'available' : 'later');
+    }
+    // a tier card (Challenges) becomes a cluster: the card in the middle, a stop for each tier round it, in order
+    // (copies only: the card itself is never changed)
+    function expandTiers(cards) {
+        const out = [];
+        cards.forEach((c, n) => { if (c.type !== 'tier') { out.push(c); return; }
+            const g = 'tier:' + (c.id || n);
+            out.push({ ...c, state: { ...c.state, mapGroup: g, mapHub: true }, _orig: c });
+            let cum = 0;
+            (c.state.tiers || []).forEach((t, k) => { cum += parseInt(t.amount) || 0;
+                out.push({ id: (c.id || '') + ':t' + k, type: 'tierstep', _t: { card: c, cum }, _orig: c,
+                    state: { title: t.name || 'Tier ' + (k + 1), mapGroup: g, mapLink: k > 0 } }); }); });
+        return out;
+    }
+    // the free tabs' layout: units placed on a grid of COLS, clusters round a centre by the patterns
+    let COLS_F = 4;
+    const PAT = (n, path) => { const S = 70, TAU = 2 * Math.PI, UP = -Math.PI / 2, P = (r, a) => [r * S * Math.cos(a), r * S * Math.sin(a)];
+        if (n === 1) return [P(1.25, Math.PI / 2)];
+        if (n <= 8) { const r = Math.max(1.25, n * 1.12 / TAU); return Array.from({ length: n }, (_, k) => P(r, UP + k * TAU / n)); }
+        if (path) { const out = [], b = 1.1 / TAU; let th = 0; for (let k = 0; k < n; k++) { const r = 0.95 + b * th; out.push(P(r, th + UP)); th += 1.12 / Math.hypot(r, b); } return out; }
+        const ga = Math.PI * (3 - Math.sqrt(5)), pts = Array.from({ length: n }, (_, k) => P(0.67 * Math.sqrt(k + 2.2), k * ga + UP));
+        let d = 1e9; const all = [[0, 0], ...pts]; all.forEach((a, i) => all.forEach((c, j) => { if (j > i) d = Math.min(d, Math.hypot(a[0] - c[0], a[1] - c[1])); }));
+        const k = d < 1.02 * S ? 1.02 * S / d : 1; return pts.map(q => [q[0] * k, q[1] * k]); };
+    function freeLayout(list) {
+        const GW = COLS_F, RH2 = 95;
+        const units = [];
+        for (let i = 0; i < list.length;) {
+            const c = list[i];
+            if (isDiv(c)) { units.push({ t: 'div', i }); i++; continue; }
+            const gname = c.state.mapGroup;
+            if (gname) { const idx = [i]; let j = i + 1; while (j < list.length && list[j].state.mapGroup === gname) idx.push(j++);
+                units.push({ t: 'grp', name: gname, idx, ordered: idx.slice(1).every(k => M.lk[k]) }); i = j; continue; }
+            units.push({ t: 'one', i }); i++;
+        }
+        const pos = new Array(list.length), hubs = [], segs = [], groups = [], order = [];
+        let rows = [], base = 0;
+        const row = r => { while (rows.length <= r) rows.push(new Array(GW).fill(false)); return rows[r]; };
+        const fits = (r, c, w, h) => { for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) if (c + b >= GW || row(r + a)[c + b]) return false; return true; };
+        const take = (w, h) => { for (let r = 0; ; r++) for (let c = 0; c + w <= GW; c++) if (fits(r, c, w, h)) {
+            for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) row(r + a)[c + b] = true; return [r, c]; } };
+        const secs = []; let cur = [];
+        units.forEach(u => { if (u.t === 'div') { if (cur.length) secs.push(cur); cur = [u]; } else cur.push(u); });
+        if (cur.length) secs.push(cur);
+        secs.forEach(sec => {
+            base += rows.length; rows = [];
+            sec.filter(u => u.t === 'div').forEach(u => { row(0)[0] = true; pos[u.i] = { x: 0, y: base * RH2 }; order.push({ t: 'div', i: u.i }); });
+            sec.filter(u => u.t === 'grp').forEach(u => {
+                // a group led by a card of its own (mapHub, like a region) has that card in the middle
+                const own = list[u.idx[0]].state.mapHub, mem = own ? u.idx.slice(1) : u.idx, n = mem.length;
+                u.ordered = n > 1 && mem.slice(1).every(k => M.lk[k]);
+                // where the members go round the middle: 1 below it; 2 a triangle with the middle at the top;
+                // 3 a triangle round the middle; more in rings (8 on the first, more on each ring out)
+                // the patterns: 1 just below the middle; up to 8 one even ring; past 8 a path winds out in one smooth
+                // spiral (the same gap between turns all the way), and any order fills a sunflower (no spokes: they'd cross stops)
+                const spots = PAT(n, u.ordered), R = Math.hypot(...spots[0]), spiral = u.ordered && n > 8;
+                const ext = Math.max(...spots.map(p => Math.abs(p[0]))), top = Math.min(0, ...spots.map(p => p[1])), bot = Math.max(...spots.map(p => p[1]));
+                const w = Math.min(GW, Math.ceil((2 * ext + 90) / CW)), h = Math.ceil((bot - top + 80) / RH2);
+                const [r, c] = take(w, h), cx = (c + (w - 1) / 2) * CW, cy = (base + r) * RH2 - top + 10;
+                const hub = { x: cx, y: cy, name: u.name, idx: mem, ordered: u.ordered, own: own ? u.idx[0] : null, gi: groups.length };
+                groups.push(hub);
+                if (own) pos[u.idx[0]] = { x: cx, y: cy }; else hubs.push(hub);
+                mem.forEach((i, q) => { pos[i] = { x: cx + spots[q][0], y: cy + spots[q][1] }; });
+                const arc = (a, b) => { const r = spiral ? (Math.hypot(a.x - cx, a.y - cy) + Math.hypot(b.x - cx, b.y - cy)) / 2 : R;
+                    return `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${b.x.toFixed(1)} ${b.y.toFixed(1)}`; };
+                const spoke = (a, b) => `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} L ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+                if (u.ordered && n > 1) {
+                    const first = mem[0], last = mem[n - 1];
+                    segs.push({ gi: groups.length - 1, key: 'h' + first, i: first, d: spoke(hub, pos[first]), pa: hub, pb: pos[first], onf: f => f[first] });
+                    mem.slice(1).forEach((i, q) => { const p0 = mem[q]; segs.push({ gi: groups.length - 1, key: i, i, d: arc(pos[p0], pos[i]), pa: pos[p0], pb: pos[i], onf: f => f[p0] && f[i] }); });
+                    if (!spiral) segs.push({ gi: groups.length - 1, key: 'c' + first, i: first, d: arc(pos[last], pos[first]), pa: pos[last], pb: pos[first], onf: f => mem.every(k => f[k]) });
+                } else if (n <= 8) mem.forEach(i => segs.push({ gi: groups.length - 1, key: 's' + i, i, d: spoke(hub, pos[i]), pa: hub, pb: pos[i], onf: f => f[i] }));
+            });
+            sec.filter(u => u.t === 'grp').forEach((u, q, arr) => order.push({ t: 'grp', gi: groups.length - arr.length + q }));
+            const ones = sec.filter(u => u.t === 'one').map(u => u.i); if (ones.length) order.push({ t: 'ones', idx: ones });
+            sec.filter(u => u.t === 'one').forEach(u => { const [r, c] = take(1, 1); pos[u.i] = { x: c * CW, y: (base + r) * RH2 }; });
+        });
+        const xs = pos.map(p => p.x).concat(hubs.map(h => h.x)), ys = pos.map(p => p.y).concat(hubs.map(h => h.y));
+        const x0 = Math.min(-CW / 2, Math.min(...xs) - 50), x1 = Math.max((GW - 1) * CW + CW / 2, Math.max(...xs) + 50);
+        const y0 = Math.min(...ys) - RS - 14, y1 = Math.max(...ys) + RS + 54;
+        // the centre of a cluster: gold once every mission in it is done; its name under it
+        const hubSvg = f => hubs.map(h => { const all = h.idx.every(i => f[i]);
+            return `<g transform="translate(${h.x},${h.y})"><circle r="14" fill="${all ? 'var(--gold)' : 'var(--bg-3)'}" stroke="#000" stroke-width="3"/>
+                ${h.ordered ? `<path d="M -5 -4 L 1 0 L -5 4 M 1 -4 L 7 0 L 1 4" fill="none" stroke="${all ? '#000' : '#fff'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : `<circle r="3.5" fill="${all ? '#000' : '#fff'}"/>`}
+                <text class="jjnm-lbl" y="28" text-anchor="middle" font-size="9.5" font-weight="900">${wrap(h.name.toUpperCase(), 14, 2).map((l, k) => `<tspan x="0" dy="${k ? 10.5 : 0}">${esc(l)}</tspan>`).join('')}</text></g>`; }).join('');
+        return { pos, segs, hubs, groups, order, hubSvg, x0, x1, y0, y1 };
+    }
+
+    function strip(container, list, st, f, CL, an) {
+        if (M.stripOff) { window.removeEventListener('scroll', M.stripOff); M.stripOff = null; }
+        const W = window.innerWidth;
+        let road = '', dots = '';
+        // the road tab: one even wave, up and down with a loop at each end, and every stop spaced evenly
+        // along it, loops included
+        // the mini map leaves out divider stops (sections, acts): only missions are spaced along it
+        const keep = list.map((c, i) => i).filter(i => !isDiv(list[i]));
+        const wv = !M.free && keep.length > 1 ? waveOf(keep.length, W) : null;
+        const wave = wv && { d: wv.d, L: wv.L, s: [], pt: [] };
+        if (wave) keep.forEach((i, k) => { wave.s[i] = wv.s[k]; wave.pt[i] = wv.pt[k]; });
+        // free tabs: piece by piece, left to right in the map's order (section stop, its clusters, its single
+        // missions in columns of 4), each cluster shrunk to the strip's height, with room between so none touch
+        let mini = null, rad = null; const goldAll = new Set(), ownHub = new Map();
+        if (CL) {
+            const hgt = SH - 3, half = (hgt - 16) / 2, GAP = 9, VG = 5;     // rings keep clear of the strip's top and bottom
+            mini = new Array(list.length); rad = new Array(list.length).fill(3.3);
+            // pieces: a section stop, a cluster, or a few single missions in columns of 4. Each piece knows its
+            // own points (relative to its middle) and its size.
+            const parts = [];
+            CL.order.forEach(o => {
+                if (o.t === 'div') return;      // section stops aren't shown here
+                if (o.t === 'ones') { const cols = Math.ceil(o.idx.length / 4), pts = o.idx.map((i, k) => { const col = Math.floor(k / 4), inCol = Math.min(4, o.idx.length - col * 4);
+                        return { i, x: (col - (cols - 1) / 2) * 9, y: (k % 4 - (inCol - 1) / 2) * 9, r: 3.3 }; });
+                    parts.push({ pts, w: cols * 9 - 2, h: Math.min(4, o.idx.length) * 9 - 2 }); return; }
+                const g = CL.groups[o.gi];
+                // a region with one mission: just that mission's dot, no region stop
+                if (g.own !== null && g.idx.length === 1) { const i = g.idx[0]; g.all = f[i]; g.solo = true;
+                    parts.push({ pts: [{ i, x: 0, y: 0, r: 3.3 }], w: 7, h: 7 }); return; }
+                const ids = (g.own !== null ? [g.own] : []).concat(g.idx), P = ids.map(i => CL.pos[i]);
+                if (g.own === null) P.push(g);                                     // the centre stop
+                let dmin = 1e9; P.forEach((p1, a1) => P.forEach((p2, a2) => { if (a2 > a1) dmin = Math.min(dmin, Math.hypot(p1.x - p2.x, p1.y - p2.y)); }));
+                // the cluster sits in the middle of the smallest circle round all its stops (that's where its ring goes)
+                const { x: mx, y: my, r: ext0 } = enclose(P), ext = Math.max(1, ext0);
+                g.all = g.idx.every(i => f[i]);
+                // shrink to fit the strip's height; the ring's room is always kept, so finishing a cluster moves nothing
+                const sc = Math.min((half - 5) / ext, 9 / dmin), r0 = Math.min(3.3, dmin * sc * 0.34);
+                const pts = ids.map(i => ({ i, x: (CL.pos[i].x - mx) * sc, y: (CL.pos[i].y - my) * sc, r: r0 }));
+                const ringR = ext * sc + r0 + 2.5;
+                const w = 2 * (ringR + 1), h = 2 * (ringR + 1);
+                parts.push({ pts, w, h, g, sc, hub: { x: (g.x - mx) * sc, y: (g.y - my) * sc }, ringR });
+            });
+            // only clusters (like Challenges) and too many for one row: a staggered zigzag, top then bottom then
+            // top, every cluster the same size, as big as still fits across
+            const rowW = parts.reduce((t, q) => t + q.w, 0) + GAP * (parts.length - 1);
+            if (parts.length > 2 && parts.every(q => q.g) && rowW > W - 16) {
+                const n = parts.length, H2 = hgt - 12, avail = W - 16;
+                const pitch = d => Math.sqrt(Math.max(0, (d + 4) ** 2 - (H2 - d) ** 2));
+                let lo = 8, hi = H2;
+                for (let it = 0; it < 30; it++) { const d = (lo + hi) / 2; if ((n - 1) * pitch(d) + d <= avail) lo = d; else hi = d; }
+                const d = lo, p2 = pitch(d), x0 = (W - ((n - 1) * p2 + d)) / 2 + d / 2;
+                parts.forEach((q, j) => { const sc2 = d / q.w, cx = x0 + j * p2, cy = 6 + (j % 2 ? H2 - d / 2 : d / 2);
+                    q.pts.forEach(pt => { mini[pt.i] = { x: cx + pt.x * sc2, y: cy + pt.y * sc2 }; rad[pt.i] = pt.r * sc2; });
+                    q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2;
+                    if (q.g.all) { q.g.ring = { cx, cy, r: q.ringR * sc2 }; q.pts.forEach(pt => goldAll.add(pt.i)); } });
+                parts.length = 0;
+            }
+            // columns of pieces; while it's too wide, neighbouring clusters share a column, one above the other
+            // (shrunk to fit the height together), wherever that saves the most width
+            let cols = parts.map(q => [q]);
+            if (!cols.length) cols = [];
+            const cs = c => c.length < 2 ? 1 : Math.min(1, (hgt - 12 - VG * (c.length - 1)) / c.reduce((t, q) => t + q.h, 0));
+            const cw = c => Math.max(...c.map(q => q.w)) * cs(c);
+            const widthOf = () => cols.reduce((t, c) => t + cw(c), 0) + GAP * (cols.length - 1);
+            while (widthOf() > W - 16) {
+                let best = -1, gain = 0;
+                for (let q = 0; q + 1 < cols.length; q++) { const m = cols[q].concat(cols[q + 1]);
+                    if (m.length > 3 || !m.every(x => x.g)) continue;     // only clusters stack (never a section stop)
+                    const g2 = cw(cols[q]) + cw(cols[q + 1]) + GAP - cw(m);
+                    if (g2 > gain) { gain = g2; best = q; } }
+                if (best < 0) break;
+                cols.splice(best, 2, cols[best].concat(cols[best + 1]));
+            }
+            const tot = widthOf(), k = tot > W - 16 ? (W - 16) / tot : 1;
+            let x = (W - tot * k) / 2;
+            cols.forEach(c => { const sc2 = cs(c) * k, cwid = Math.max(...c.map(q => q.w)) * sc2, ch = (c.reduce((t, q) => t + q.h, 0)) * sc2 + VG * k * (c.length - 1);
+                let y = hgt / 2 - ch / 2;
+                c.forEach(q => { const cx = x + cwid / 2, cy = y + q.h * sc2 / 2;
+                    q.pts.forEach(pt => { mini[pt.i] = { x: cx + pt.x * sc2, y: cy + pt.y * sc2 }; rad[pt.i] = pt.r * sc2; });
+                    if (q.g) { q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2;
+                        if (q.g.all) { q.g.ring = { cx, cy, r: q.ringR * sc2 }; q.pts.forEach(pt => goldAll.add(pt.i)); } }
+                    y += q.h * sc2 + VG * k; });
+                x += cwid + GAP * k; });
+            const mp = (g, q) => ({ x: g.mx + (q.x - g.x) * g.ms, y: g.my + (q.y - g.y) * g.ms });
+            // a cluster finished just now: its line draws on first, then its stops turn gold, its middle fades,
+            // and its gold ring draws round it from a random point
+            CL.groups.forEach(G => { G.just = G.all && an.old && !G.idx.every(i => an.old[i] === 'done'); G.T = 0; });
+            CL.segs.forEach(g => { const G = CL.groups[g.gi], a2 = an.seg.get(g.key); if (G.just && a2) G.T = Math.max(G.T, a2[0] + a2[1]); });
+            CL.groups.forEach(G => { if (!G.ring) return;
+                const ring = `<circle cx="${G.ring.cx}" cy="${G.ring.cy}" r="${G.ring.r}" fill="none" stroke="var(--gold)" stroke-width="1.6"`;
+                road += G.just ? `${ring} pathLength="1" transform="rotate(${Math.round(Math.random() * 360)} ${G.ring.cx} ${G.ring.cy})" style="stroke-dasharray:1.1 2;animation:jjnmRing 600ms ease ${G.T + 350}ms both"/>` : ring + '/>'; });
+            CL.segs.forEach(g => { const G0 = CL.groups[g.gi]; if ((G0.all && !G0.just) || G0.solo) return; const G = G0, a = mp(G, g.pa), b = mp(G, g.pb), on = g.onf(f), an2 = an.seg.get(g.key), dd = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
+                let seg = `<path d="${dd}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="0.5 2.5"/>`;
+                if (on || an2) seg += `<path d="${dd}" pathLength="1" fill="none" stroke="${ROADC}" stroke-width="1.6" stroke-linecap="round" style="stroke-dasharray:1 2;${an2 ? `animation:${an2[2] ? 'jjnmDraw' : 'jjnmUndraw'} ${an2[1]}ms linear ${an2[0]}ms both` : ''}"/>`;
+                road += G.just ? `<g style="animation:jjnmFade 300ms ease ${G.T}ms both">${seg}</g>` : seg; });
+            // a cluster's middle: white for spokes (do any), dark for a path (its next stop is the white one);
+            // gone once the cluster is done
+            CL.hubs.forEach(h => { if ((h.all || h.idx.every(i => f[i])) && !h.just) return; const q = mp(h, h);
+                dots += `<circle cx="${q.x}" cy="${q.y}" r="${Math.min(3, 3 * k, (h.ms || 1) * 30)}" fill="${h.ordered ? LATER : '#fff'}" stroke="#000" stroke-width="1" ${h.just ? `style="animation:jjnmFade 300ms ease ${h.T}ms both"` : ''}/>`; });
+            CL.groups.forEach(G => { if (G.own !== null) ownHub.set(G.own, G); });
+        }
+        const at = i => wave ? wave.pt[i] : mini ? mini[i] : null;
+        if (wave) {
+            road += `<path d="${wave.d}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.5 3.5"/>`;
+            keep.forEach((i, k) => { if (!k) return; const p0 = keep[k - 1], on = f[p0] && f[i];
+                // the road from the mission before (any divider between counts as part of it)
+                const a = an.seg.get('w' + i);
+                if (!(on || a)) return;
+                const s0 = wave.s[p0], len = wave.s[i] - s0;
+                road += `<path d="${wave.d}" fill="none" stroke="${ROADC}" stroke-width="2.6" stroke-linecap="round" style="--g:${2 * wave.L}px;stroke-dasharray:${len}px ${2 * wave.L}px;stroke-dashoffset:${-s0}px;${a ? `animation:${a[2] ? 'jjnmSD' : 'jjnmSU'} ${a[1]}ms linear ${a[0]}ms both` : ''}"/>`; });
+        }
+        list.forEach((c, i) => { const q = at(i);
+            if (isDiv(c) || !q) return;
+            // a mission with steps that's started but not finished: the done colour, 30% darker
+            const started = sections(c) && st[i] !== 'done' && (c.type === 'progress' ? (+c.state.current || 0) > 0 : (c.state.items || []).some(x => x.completed));
+            // a cluster's middle card (a region, a challenge): as above — white for spokes, dark for a path, gone when done
+            const H0 = ownHub.get(i);
+            if (H0 && (H0.all || H0.idx.every(j => f[j])) && !H0.just) return;
+            const dot = (k, extra) => { const fill = H0 ? (H0.ordered ? LATER : '#fff') : goldAll.has(i) ? 'var(--gold)' : k === 'done' ? (sections(c) ? 'var(--gold)' : FILLD) : started && k === st[i] ? 'color-mix(in srgb, var(--color-4) 70%, #000)' : k === 'available' ? '#fff' : LATER;
+                return `<circle cx="${q.x}" cy="${q.y}" r="${rad ? rad[i] : 3.3}" fill="${fill}" stroke="#000" stroke-width="${rad ? Math.min(1, rad[i] / 3) : 1}" ${extra || ''}/>`; };
+            const Gj = CL && CL.groups.find(G => G.just && (G.idx.includes(i) || G.own === i));
+            if (Gj && H0) { dots += dot(an.old[i] || st[i], `style="animation:jjnmFade 300ms ease ${Gj.T}ms both"`); return; }
+            if (Gj) { goldAll.delete(i); dots += dot(an.old[i] || 'later');
+                dots += `<circle cx="${q.x}" cy="${q.y}" r="${rad ? rad[i] : 3.3}" fill="var(--gold)" stroke="#000" stroke-width="${rad ? Math.min(1, rad[i] / 3) : 1}" style="animation:jjnmIn 300ms ease ${Gj.T + 100}ms both"/>`; return; }
+            dots += dot(st[i]);
+            // a stop that changed keeps its old look until the road reaches it
+            if (an.old && an.old[i] !== undefined && an.old[i] !== st[i]) dots += dot(an.old[i], `style="pointer-events:none;animation:jjnmFade 260ms ease ${an.at.has(i) ? an.at.get(i) : an.total}ms both"`); });
+        const el = document.createElement('div');
+        el.className = 'jjnm-strip';
+        el.innerHTML = `<svg width="${W}" height="${SH - 3}">${road}${dots}</svg>`;
+        const foot = document.getElementById('frozenFooter'), fh = foot && foot.offsetHeight ? Math.max(0, window.innerHeight - foot.getBoundingClientRect().top) : 0;
+        el.style.bottom = fh + 'px';
+        container.appendChild(el);
+        const sp2 = document.createElement('div'); sp2.style.height = (SH + 8) + 'px'; container.appendChild(sp2);
+        const band = () => { const t = Math.max(...['frozenHeader', 'frozenTabs'].map(id => { const e = document.getElementById(id); return e ? e.getBoundingClientRect().bottom : 0; }));
+            return { t, b: window.innerHeight - SH - fh }; };
+        // tap or drag: the map goes to the stop nearest the finger
+        const go = (x, yy) => { const box = el.getBoundingClientRect(), { t, b } = band();
+            let best = 0, bd = 1e9; list.forEach((_, i) => { const q = at(i); if (!q) return; const dd = (q.x - x) ** 2 + ((q.y - (yy - box.top)) / 3) ** 2; if (dd < bd) { bd = dd; best = i; } });
+            an.jump(list[best]._orig || list[best], (t + b) / 2); };
+        el.onpointerdown = e => { el.setPointerCapture(e.pointerId); go(e.clientX, e.clientY);
+            el.onpointermove = ev => go(ev.clientX, ev.clientY); el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; }; };
+    }
+
+    // the smallest circle round a few points (checked by pairs and threes; clusters are small)
+    function enclose(P) {
+        if (P.length === 1) return { x: P[0].x, y: P[0].y, r: 0 };
+        const inside = c => P.every(q => Math.hypot(q.x - c.x, q.y - c.y) <= c.r + 1e-6);
+        let best = null;
+        const tryC = c => { if (c && (!best || c.r < best.r) && inside(c)) best = c; };
+        for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) {
+            const A = P[a], B = P[b]; tryC({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, r: Math.hypot(A.x - B.x, A.y - B.y) / 2 });
+            for (let c = b + 1; c < P.length; c++) { const C = P[c], d = 2 * (A.x * (B.y - C.y) + B.x * (C.y - A.y) + C.x * (A.y - B.y));
+                if (Math.abs(d) < 1e-9) continue;
+                const ux = ((A.x * A.x + A.y * A.y) * (B.y - C.y) + (B.x * B.x + B.y * B.y) * (C.y - A.y) + (C.x * C.x + C.y * C.y) * (A.y - B.y)) / d;
+                const uy = ((A.x * A.x + A.y * A.y) * (C.x - B.x) + (B.x * B.x + B.y * B.y) * (A.x - C.x) + (C.x * C.x + C.y * C.y) * (B.x - A.x)) / d;
+                tryC({ x: ux, y: uy, r: Math.hypot(A.x - ux, A.y - uy) }); } }
+        return best;
+    }
+
+    // the strip for these cards. key: which nest and tab (a new key draws without animating); jump(card, mid): go to it
+    function mini(container, components, key, free, jump) {
+        css();
+        const list = expandTiers(components.filter(c => TYPES.includes(c.type) || c.type === 'tier'));
+        if (list.filter(c => !isDiv(c)).length < 2) return;
+        M.free = !!free; M.lk = links(list, M.free);
+        COLS_F = Math.max(4, Math.min(8, Math.round((container.clientWidth || window.innerWidth) / 95)));
+        const CL = M.free ? freeLayout(list) : null, st = sStatuses(list, M.lk, M.free), f = sFlow(list, M.lk);
+        // the roads that are on now, against last time: new ones draw on, lost ones pull back, one after another
+        const segs = CL ? CL.segs.map(g => ({ key: g.key, i: g.i, on: !!g.onf(f) }))
+            : (() => { const keep = list.map((c, i) => i).filter(i => !isDiv(list[i]));
+                return keep.slice(1).map((i, k) => ({ key: 'w' + i, i, on: !!(f[keep[k]] && f[i]) })); })();
+        const P = M.sKey === key ? M.sPrev : null;
+        const seg = new Map(), at = new Map(); let t = 0;
+        if (P) { const grow = segs.filter(g => g.on && !P.trav.has(g.key)), shrink = segs.filter(g => !g.on && P.trav.has(g.key)).reverse();
+            grow.forEach(g => { seg.set(g.key, [t, 160, true]); t += 160; at.set(g.i, t); });
+            shrink.forEach(g => { seg.set(g.key, [t, 160, false]); at.set(g.i, t); t += 160; }); }
+        M.sKey = key; M.sPrev = { trav: new Set(segs.filter(g => g.on).map(g => g.key)), st };
+        strip(container, list, st, f, CL, { seg, at, total: t, old: P ? P.st : null, jump });
+    }
+    // in STANDARD: tapping scrolls to that card
+    function renderStrip(container, components, opts) {
+        mini(container, components, opts && opts.key, opts && opts.free, (c, mid) => {
+            const k = components.indexOf(c), el = container.querySelector(`[data-component-index="${k}"]`);
+            if (el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY + el.offsetHeight / 2 - mid)); });
     }
     function waveOf(n, W) {
         const pad = 12, H = SH - 3;
@@ -397,56 +675,8 @@ ${lines}${boxes}</svg>`;
         const pt = s.map(v => { const p = MEAS.firstChild.getPointAtLength(v); return { x: p.x, y: p.y }; });
         return { d, L, s, pt };
     }
-    function strip(container, list, st, f, an, jump) {
-        const W = window.innerWidth, wave = waveOf(list.length, W);
-        let road = `<path d="${wave.d}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.5 3.5"/>`, dots = '';
-        list.forEach((c, i) => { if (!i) return; const on = f[i - 1] && f[i], a = an && an.seg.get(i);
-            if (!(on || a)) return;
-            const s0 = wave.s[i - 1], len = wave.s[i] - s0;
-            road += `<path d="${wave.d}" fill="none" stroke="${ROADC}" stroke-width="2.6" stroke-linecap="round" style="--g:${2 * wave.L}px;stroke-dasharray:${len}px ${2 * wave.L}px;stroke-dashoffset:${-s0}px;${a ? `animation:${a[2] ? 'jjnmSD' : 'jjnmSU'} ${a[1]}ms linear ${a[0]}ms both` : ''}"/>`; });
-        list.forEach((c, i) => { const q = wave.pt[i];
-            if (isDiv(c)) { dots += `<circle cx="${q.x}" cy="${q.y}" r="5" fill="var(--color-6)" stroke="#000" stroke-width="1.2"/><text x="${q.x}" y="${q.y + 2.3}" text-anchor="middle" font-size="6.5" font-weight="900" fill="#fff">${esc((title(c).match(/\d+/) || [])[0] || '')}</text>`; return; }
-            const dot = (k, extra) => { const fill = k === 'done' ? (sections(c) ? 'var(--gold)' : FILLD) : k === 'available' ? '#fff' : LATER;
-                return `<circle cx="${q.x}" cy="${q.y}" r="${k === 'available' ? 3.8 : 3.3}" fill="${fill}" stroke="${k === 'available' ? 'var(--gold)' : '#000'}" stroke-width="${k === 'available' ? 1.6 : 1}" ${extra || ''}/>`; };
-            dots += dot(st[i]);
-            // a mission with steps (threshold, checklist, counter…) shows how far along it is as a pie
-            const n2 = sections(c);
-            if (n2 && st[i] !== 'done') {
-                const t2 = c.type, s2 = c.state, k = t2 === 'progress' ? Math.min(+s2.current || 0, n2) : t2 === 'radio' ? 0 : (s2.items || []).filter(x => x.completed).length;
-                const need = t2 === 'threshold' ? Math.max(1, Math.min(+s2.number1 || n2, n2)) : n2, fr = Math.min(1, k / need);
-                if (fr > 0) { const R = 2.6, a = -Math.PI / 2 + fr * 2 * Math.PI;
-                    dots += fr >= 1 ? `<circle cx="${q.x}" cy="${q.y}" r="${R}" fill="${FILLD}"/>`
-                        : `<path d="M ${q.x} ${q.y} L ${q.x} ${q.y - R} A ${R} ${R} 0 ${fr > 0.5 ? 1 : 0} 1 ${(q.x + R * Math.cos(a)).toFixed(2)} ${(q.y + R * Math.sin(a)).toFixed(2)} Z" fill="${FILLD}"/>`; }
-            }
-            // a stop that changed keeps its old look until the road reaches it
-            if (an && an.old && an.old[i] !== undefined && an.old[i] !== st[i]) dots += dot(an.old[i], `style="pointer-events:none;animation:jjnmFade 260ms ease ${an.at.has(i) ? an.at.get(i) : an.total}ms both"`); });
-        const el = document.createElement('div');
-        el.className = 'jjnm-strip';
-        el.innerHTML = `<svg width="${W}" height="${SH - 3}">${road}${dots}</svg>`;
-        const foot = document.getElementById('frozenFooter'), fh = foot && foot.offsetHeight ? Math.max(0, window.innerHeight - foot.getBoundingClientRect().top) : 0;
-        el.style.bottom = fh + 'px';
-        container.appendChild(el);
-        const sp = document.createElement('div'); sp.style.height = (SH + 8) + 'px'; container.appendChild(sp);
-        // tap or drag: go to the stop nearest the finger
-        const go = (x, y) => { const box = el.getBoundingClientRect();
-            let best = 0, bd = 1e9; wave.pt.forEach((q, i) => { const dd = (q.x - x) ** 2 + ((q.y - (y - box.top)) / 3) ** 2; if (dd < bd) { bd = dd; best = i; } });
-            jump(best); };
-        el.onpointerdown = e => { el.setPointerCapture(e.pointerId); go(e.clientX, e.clientY);
-            el.onpointermove = ev => go(ev.clientX, ev.clientY); el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; }; };
-    }
-    // in STANDARD: the same strip over the cards; tapping scrolls to that card
-    function renderStrip(container, components) {
-        css();
-        const list = components.filter(c => TYPES.includes(c.type));
-        if (list.length < 2) return;
-        strip(container, list, statuses(list), flow(list), null, i => {
-            const k = components.indexOf(list[i]), el = container.querySelector(`[data-component-index="${k}"]`);
-            if (el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY + el.offsetHeight / 2 - stripMid()));
-        });
-    }
-
     // the app calls this before every draw; the map puts the grid back when it draws
-    function off() { const b = document.body.style; b.backgroundImage = b.backgroundSize = b.backgroundPosition = ''; }
+    function off() { const b = document.body.style; b.backgroundImage = b.backgroundSize = b.backgroundPosition = ''; if (M.stripOff) { window.removeEventListener('scroll', M.stripOff); M.stripOff = null; } }
 
     window.GT50.NestMap = { render, renderSwitch, renderStrip, off };
 })();

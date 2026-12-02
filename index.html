@@ -2904,7 +2904,7 @@ if (mapNest && mapNest.state.viewMode === 'map' && GT50.NestMap) {
     const tabs = getCurrentTabs();
     const body = document.createElement('div');
     container.appendChild(body);
-    GT50.NestMap.render(body, components, mapNest.id + ':' + (tabs.tabs.activeViewTab || 0), render, { strip: !!mapNest.state.miniMap });
+    GT50.NestMap.render(body, components, mapNest.id + ':' + (tabs.tabs.activeViewTab || 0), render, { strip: !!mapNest.state.miniMap, free: (tabs.tabs.activeViewTab || 0) > 0 });
     return;
 }
 
@@ -3048,7 +3048,8 @@ components.forEach((component, componentIndex) => {
             });
             
             // the mini map along the bottom (a nest setting)
-            if (miniMapNest() && GT50.NestMap) GT50.NestMap.renderStrip(container, components);
+            if (miniMapNest() && GT50.NestMap) { const vt = (getCurrentTabs().tabs || {}).activeViewTab || 0;
+                GT50.NestMap.renderStrip(container, components, { free: vt > 0, key: miniMapNest().id + ':' + vt }); }
             
             // INJECT SEARCH BAR AT THE END
 if (GT50Lib.Search) {

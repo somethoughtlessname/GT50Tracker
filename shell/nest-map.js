@@ -580,7 +580,7 @@ ${lines}${boxes}</svg>`;
                     q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2; q.g.rg = { cx, cy, r: q.ringR * sc2 };
                     if (q.g.all) { q.g.ring = { cx, cy, r: q.ringR * sc2 }; q.pts.forEach(pt => goldAll.add(pt.i)); } };
                 const stop = (i, x, y, r) => { mini[i] = { x, y }; rad[i] = r; };
-                const named = big && list.some(c => c.type === 'tier' || c.type === 'progress' || c.type === 'itemstep');
+                const named = big && list.some(c => c.type === 'tier' || c.type === 'progress' || c.type === 'itemstep' || (['list', 'checklist', 'threshold'].includes(c.type) && (c.state.items || []).length));
                 const roads = big ? layBig(toks, W, hgt, place, stop, f, named) : layMini(toks, W, hgt, place, stop, f);
                 proad += roads;
                 toks.forEach(t => { if (t.path && t.path.idx.every(i => f[i])) t.path.idx.forEach(i => goldAll.add(i)); });
@@ -640,14 +640,25 @@ ${lines}${boxes}</svg>`;
             // (and a counter's, like a collectible: 12 of 30)
             // (and a list or checklist connected on its own, whose items make its cluster)
             if (big) CL.groups.forEach((G, gi) => { const tc = G.own !== null && (list[G.own].type === 'tier' || G.idx.some(i => list[i].type === 'itemstep')) ? list[G.own]._orig
-                    : G.loose && G.idx.length === 1 && list[G.idx[0]].type === 'progress' ? list[G.idx[0]] : null;
+                    : G.loose && G.idx.length === 1 && (list[G.idx[0]].type === 'progress' || (['list', 'checklist', 'threshold'].includes(list[G.idx[0]].type) && (list[G.idx[0]].state.items || []).length)) ? list[G.idx[0]] : null;
                 if (!tc || !G.rg) return;
                 // the name's size fits it to the ring: a short name is bigger, a long one smaller, never cut short
                 const { cx, cy, r } = G.rg, name = String(tc.state.title || tc.state.name || '').toUpperCase();
-                const fs = Math.max(6, Math.min(11, (Math.PI * (r + 8) * 1.4) / (Math.max(1, name.length) * .66)));
+                // the count that goes round the bottom: •12/30•, or •COMPLETE• once done
+                const S = tc.state, it = S.items || [];
+                const [cur, tot] = tc.type === 'tier' ? [+S.current || 0, (S.tiers || []).reduce((a, t) => a + (parseInt(t.amount) || 0), 0)]
+                    : tc.type === 'progress' ? [+S.current || 0, +S.total || 0] : [it.filter(x => x.completed).length, it.length];
+                const done = G.all || (tot > 0 && cur >= tot), txt = done ? '•COMPLETE•' : `•${String(Math.min(cur, tot)).padStart(String(tot).length, '0')} OF ${tot}•`;   // as many digits as the total: 03 OF 90, 005 OF 123
+                // one size for both, so the name over the top and the count under the bottom share the ring
+                // without meeting (a little gap left at each side)
+                const fs = Math.max(5.5, Math.min(11, (2 * Math.PI * (r + 8) - 28) / ((Math.max(1, name.length) + txt.length) * .68)));
                 const R = r + ringW(r) / 2 + 2 + fs * .3, id = 'jjlb' + gi + '_' + Math.round(cx) + '_' + Math.round(cy);
                 lbl += `<path id="${id}" d="M ${cx} ${cy + R} A ${R} ${R} 0 1 1 ${cx} ${cy - R} A ${R} ${R} 0 1 1 ${cx} ${cy + R}" fill="none"/>`
-                    + `<text font-size="${fs}" font-weight="800" letter-spacing=".4" fill="${G.all ? 'var(--gold)' : 'rgba(255,255,255,.72)'}"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(name)}</textPath></text>`; });
+                    + `<text font-size="${fs}" font-weight="800" letter-spacing=".4" fill="${G.all ? 'var(--gold)' : 'rgba(255,255,255,.72)'}"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(name)}</textPath></text>`;
+                // and round the bottom, reading left to right
+                const Rb = r + ringW(r) / 2 + 2 + fs * .78, idb = id + 'b';
+                lbl += `<path id="${idb}" d="M ${cx - Rb} ${cy} A ${Rb} ${Rb} 0 0 0 ${cx + Rb} ${cy}" fill="none"/>`
+                    + `<text font-size="${fs}" font-weight="800" letter-spacing=".4" fill="${done ? 'var(--gold)' : 'rgba(255,255,255,.72)'}"><textPath href="#${idb}" startOffset="50%" text-anchor="middle">${txt}</textPath></text>`; });
             CL.groups.forEach(G => { if (!G.ring) return;
                 const ring = `<circle cx="${G.ring.cx}" cy="${G.ring.cy}" r="${G.ring.r}" fill="none" stroke="var(--gold)" stroke-width="${ringW(G.ring.r)}"`;
                 road += G.just ? `${ring} pathLength="1" transform="rotate(${Math.round(Math.random() * 360)} ${G.ring.cx} ${G.ring.cy})" style="stroke-dasharray:1.1 2;animation:jjnmRing 600ms ease ${G.T + 350}ms both"/>` : ring + '/>'; });
@@ -891,10 +902,10 @@ ${lines}${boxes}</svg>`;
     // together (rings, gaps, stops, spacing) until it fits the sheet.
     function layBig(toks, W, Hmax, place, stop, f, named) {
         const run = (k, draw) => {
-            const pad = 18 + (named ? 10 : 0), D = 74 * k, gap = 22 * k * (named ? 1.9 : 1), Rr = D / 2, s = 46 * k, avail = W - 2 * pad, nr = Math.max(3, 9 * k);
+            const pad = 18 + (named ? 14 : 0), D = 74 * k, gap = 22 * k + (named ? 30 : 0),   /* names round the rings need room that doesn't shrink */ Rr = D / 2, s = 46 * k, avail = W - 2 * pad, nr = Math.max(3, 9 * k);
             const T = []; toks.forEach(t => { if (t.rings) t.rings.forEach(q => T.push({ t: 'cell', q, w: D }));
                 else { const n = t.path.idx.length, w = (n - 1) * s + 2 * nr + 4; T.push(w <= avail ? { t: 'short', idx: t.path.idx, w } : { t: 'long', idx: t.path.idx }); } });
-            let y = (16 + (named ? 16 : 0)) * k, row = [], rw = 0, prevCells = 0, out = '';
+            let y = 16 * k + (named ? 16 : 0), row = [], rw = 0, prevCells = 0, out = '';
             const per = Math.max(1, Math.floor((avail + gap) / (D + gap))), lw = Math.max(1.4, 2.6 * k);
             const seg = (a, b, i0, i1) => { out += pathRoad(`${a.x.toFixed(1)},${a.y.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`, f[i0] && f[i1], lw); };
             const flush = () => { if (!row.length) return;

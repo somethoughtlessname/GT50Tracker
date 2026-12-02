@@ -638,7 +638,8 @@ ${lines}${boxes}</svg>`;
         css();
         const list = expandTiers(components.filter(c => TYPES.includes(c.type) || c.type === 'tier'));
         if (list.filter(c => !isDiv(c)).length < 2) return;
-        M.free = !!free; M.lk = links(list, M.free);
+        // tier cards always gather into clusters, on any tab (the first tab too)
+        M.free = !!free || list.some(c => c.type === 'tierstep'); M.lk = links(list, M.free);
         COLS_F = Math.max(4, Math.min(8, Math.round((container.clientWidth || window.innerWidth) / 95)));
         const CL = M.free ? freeLayout(list) : null, st = sStatuses(list, M.lk, M.free), f = sFlow(list, M.lk);
         // the roads that are on now, against last time: new ones draw on, lost ones pull back, one after another

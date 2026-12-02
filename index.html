@@ -2534,9 +2534,10 @@ layoutWrapper.style.cssText = 'display: flex; gap: var(--margin); align-items: f
                 renderBuild();
             });
             
-            components.forEach(component => {
+            components.forEach((component, componentIndex) => {
                 if (!isTypeInstalled(component.type)) { renderMissingCard(cardsContainer, component, true); return; }
                 const wrapper = document.createElement('div');
+                wrapper.dataset.componentIndex = componentIndex;   // the mini map's connect mode finds cards by this
                 const isDeletePending = pendingDeleteId === component.id;
                 
                 if (component.type === 'divider') {
@@ -2578,6 +2579,12 @@ layoutWrapper.style.cssText = 'display: flex; gap: var(--margin); align-items: f
             layoutWrapper.appendChild(selectorContainer);
             layoutWrapper.appendChild(cardsContainer);
             container.appendChild(layoutWrapper);
+            // the mini map in BUILD too, with CONNECT: gather cards into clusters for it
+            const mn = getCurrentNest();
+            if (mn && mn.type === 'nest' && mn.state && mn.state.miniMap && GT50.NestMap && !moveMode.active && !cloneMode.active) {
+                const vt = (getCurrentTabs().tabs || {}).selectedBuildTab || 0;
+                GT50.NestMap.renderStrip(container, components, { free: vt > 0, key: mn.id + ':' + vt, onChange: render });
+            }
         }
     
     function closeAllNestActions() {

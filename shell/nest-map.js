@@ -25,6 +25,7 @@
     const picked = c => { const s = c.state.selectedIndex; return s === undefined ? null : s; };
     function done(c) {
         if (c.type === 'tierstep') return (+c._t.card.state.current || 0) >= c._t.cum;
+        if (c.type === 'itemstep') return !!((c._it.card.state.items || [])[c._it.k] || {}).completed;
         const d = GT50.getType && GT50.getType(c.type);
         try { return !!(d && d.info(c.state).done); } catch (e) { return false; }
     }
@@ -231,6 +232,26 @@
             .jjnm-switch .gt-tab.active::before { background: var(--tab-color); }
             .jjnm-strip { position: fixed; left: 0; right: 0; bottom: 0; height: ${SH}px; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); background: var(--bg-3); border-top: var(--border-width) solid #000; box-shadow: 0 -4px 12px rgba(0,0,0,.35); z-index: 50; touch-action: none; }
             .jjnm-strip svg { display: block; }
+            .jjnm-ask { position: fixed; left: 0; right: 0; height: ${SH}px; z-index: 50; display: flex; align-items: center; justify-content: center; background: var(--bg-3); border-top: var(--border-width) solid #000; box-shadow: 0 -4px 12px rgba(0,0,0,.35); font-size: 13px; font-weight: 900; letter-spacing: 1px; color: var(--color-10); cursor: pointer; }
+            .jjnm-opts { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001; box-sizing: border-box; padding: 4px 5px calc(5px + env(safe-area-inset-bottom)); background: var(--bg-1, #111); border-top: var(--border-width) solid #000; display: flex; flex-direction: column; gap: 5px; }
+            .jjnm-opts .hint { font-size: 10.5px; font-weight: 800; color: var(--color-10); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .jjnm-opts .row { display: flex; gap: 5px; flex: 1; }
+            .jjnm-opts .row:empty { display: none; }
+            .jjnm-opts .t { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.05; font-size: 11px; font-weight: 900; letter-spacing: .5px; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: 6px; cursor: pointer; }
+            .jjnm-opts .t.on { background: var(--color-5); color: #fff; }
+            .jjnm-opts .t.done { background: var(--color-4); color: #fff; }
+            .jjnm-conn { position: fixed; left: 0; right: 0; z-index: 51; background: var(--bg-3); border-top: var(--border-width) solid #000; padding: 6px 8px; box-sizing: border-box; }
+            .jjnm-conn.off { background: none; border: 0; left: auto; padding: 0 8px 8px; }
+            .jjnm-conn .hint { font-size: 11px; font-weight: 700; color: var(--color-10); text-align: center; margin-bottom: 6px; }
+            .jjnm-conn .row { display: flex; gap: 5px; }
+            .jjnm-conn .pill { flex: 1; text-align: center; padding: 8px 6px; font-size: 11px; font-weight: 900; letter-spacing: .5px; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+            .jjnm-conn .pill.on { background: var(--color-5); color: #fff; }
+            .jjnm-conn .pill.done { background: var(--color-4); color: #fff; }
+            .jjnm-conn.off .pill { padding: 8px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+            .jjnm-cover { position: absolute; inset: 0 0 var(--margin, 6px) 0; z-index: 5; border-radius: var(--card-radius); cursor: pointer; background: rgba(0,0,0,.18); }
+            .jjnm-cover.in { box-shadow: inset 0 0 0 3px var(--gc); background: none; opacity: .55; }
+            .jjnm-cover.cur { opacity: 1; box-shadow: inset 0 0 0 4px var(--gc); }
+            .jjnm-cover .badge { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); min-width: 22px; height: 22px; border-radius: 11px; background: var(--gc); color: #000; font: 900 12px/22px sans-serif; text-align: center; border: 2px solid #000; }
         `;
         document.head.appendChild(st);
     }
@@ -400,6 +421,18 @@ ${lines}${boxes}</svg>`;
                     state: { title: t.name || 'Tier ' + (k + 1), mapGroup: g, mapLink: k > 0 } }); }); });
         return out;
     }
+    // a list or checklist with items, connected on its own (a group of just that card): its items gather round it
+    // as a cluster, in order or any order as the group was set (copies only, like the tiers)
+    function expandItems(cards) {
+        const n = new Map(); cards.forEach(c => { const g = c.state.mapGroup; if (g) n.set(g, (n.get(g) || 0) + 1); });
+        const out = [];
+        cards.forEach(c => { const g = c.state.mapGroup, items = c.state.items || [];
+            if (!g || n.get(g) !== 1 || !['list', 'checklist', 'threshold'].includes(c.type) || items.length < 2) { out.push(c); return; }
+            out.push({ ...c, state: { ...c.state, mapHub: true, mapLink: undefined }, _orig: c });
+            items.forEach((it, k) => out.push({ id: (c.id || '') + ':i' + k, type: 'itemstep', _it: { card: c, k }, _orig: c,
+                state: { title: it.text || it.name || 'Item ' + (k + 1), mapGroup: g, mapLink: !c.state.mapAny && k > 0 } })); });
+        return out;
+    }
     // the free tabs' layout: units placed on a grid of COLS, clusters round a centre by the patterns
     let COLS_F = 4;
     const PAT = (n, path) => { const S = 70, TAU = 2 * Math.PI, UP = -Math.PI / 2, P = (r, a) => [r * S * Math.cos(a), r * S * Math.sin(a)];
@@ -417,7 +450,8 @@ ${lines}${boxes}</svg>`;
             if (isDiv(c)) { units.push({ t: 'div', i }); i++; continue; }
             const gname = c.state.mapGroup;
             if (gname) { const idx = [i]; let j = i + 1; while (j < list.length && list[j].state.mapGroup === gname) idx.push(j++);
-                units.push({ t: 'grp', name: gname, idx, ordered: idx.slice(1).every(k => M.lk[k]) }); i = j; continue; }
+                // a group of just one card is just a single stop
+                if (idx.length > 1) { units.push({ t: 'grp', name: gname, idx, ordered: idx.slice(1).every(k => M.lk[k]) }); i = j; continue; } }
             units.push({ t: 'one', i }); i++;
         }
         const pos = new Array(list.length), hubs = [], segs = [], groups = [], order = [];
@@ -453,7 +487,6 @@ ${lines}${boxes}</svg>`;
                 const spoke = (a, b) => `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} L ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
                 if (u.ordered && n > 1) {
                     const first = mem[0], last = mem[n - 1];
-                    segs.push({ gi: groups.length - 1, key: 'h' + first, i: first, d: spoke(hub, pos[first]), pa: hub, pb: pos[first], onf: f => f[first] });
                     mem.slice(1).forEach((i, q) => { const p0 = mem[q]; segs.push({ gi: groups.length - 1, key: i, i, d: arc(pos[p0], pos[i]), pa: pos[p0], pb: pos[i], onf: f => f[p0] && f[i] }); });
                     if (!spiral) segs.push({ gi: groups.length - 1, key: 'c' + first, i: first, d: arc(pos[last], pos[first]), pa: pos[last], pb: pos[first], onf: f => mem.every(k => f[k]) });
                 } else if (n <= 8) mem.forEach(i => segs.push({ gi: groups.length - 1, key: 's' + i, i, d: spoke(hub, pos[i]), pa: hub, pb: pos[i], onf: f => f[i] }));
@@ -495,13 +528,15 @@ ${lines}${boxes}</svg>`;
             const parts = [];
             CL.order.forEach(o => {
                 if (o.t === 'div') return;      // section stops aren't shown here
-                if (o.t === 'ones') { const cols = Math.ceil(o.idx.length / 4), pts = o.idx.map((i, k) => { const col = Math.floor(k / 4), inCol = Math.min(4, o.idx.length - col * 4);
-                        return { i, x: (col - (cols - 1) / 2) * 9, y: (k % 4 - (inCol - 1) / 2) * 9, r: 3.3 }; });
-                    parts.push({ pts, w: cols * 9 - 2, h: Math.min(4, o.idx.length) * 9 - 2 }); return; }
+                // a single mission: one stop of its own, a piece like a cluster; it gets the gold ring once done
+                if (o.t === 'ones') { o.idx.forEach(i => { const r0 = 4, g = { own: null, idx: [i], x: 0, y: 0, ordered: false, loose: true, all: !!f[i] };
+                        CL.groups.push(g); const ringR = r0 + 2.5;
+                        parts.push({ pts: [{ i, x: 0, y: 0, r: r0 }], w: 2 * (ringR + 1), h: 2 * (ringR + 1), g, sc: 1, hub: { x: 0, y: 0 }, ringR }); });
+                    return; }
                 const g = CL.groups[o.gi];
                 // a region with one mission: just that mission's dot, no region stop
                 if (g.own !== null && g.idx.length === 1) { const i = g.idx[0]; g.all = f[i]; g.solo = true;
-                    parts.push({ pts: [{ i, x: 0, y: 0, r: 3.3 }], w: 7, h: 7 }); return; }
+                    g.loose = true; g.all = !!f[i]; parts.push({ pts: [{ i, x: 0, y: 0, r: 4 }], w: 15, h: 15, g, sc: 1, hub: { x: 0, y: 0 }, ringR: 6.5 }); return; }
                 const ids = (g.own !== null ? [g.own] : []).concat(g.idx), P = ids.map(i => CL.pos[i]);
                 if (g.own === null) P.push(g);                                     // the centre stop
                 let dmin = 1e9; P.forEach((p1, a1) => P.forEach((p2, a2) => { if (a2 > a1) dmin = Math.min(dmin, Math.hypot(p1.x - p2.x, p1.y - p2.y)); }));
@@ -515,19 +550,53 @@ ${lines}${boxes}</svg>`;
                 const w = 2 * (ringR + 1), h = 2 * (ringR + 1);
                 parts.push({ pts, w, h, g, sc, hub: { x: (g.x - mx) * sc, y: (g.y - my) * sc }, ringR });
             });
-            // only clusters (like Challenges) and too many for one row: a staggered zigzag, top then bottom then
-            // top, every cluster the same size, as big as still fits across
-            const rowW = parts.reduce((t, q) => t + q.w, 0) + GAP * (parts.length - 1);
-            if (parts.length > 2 && parts.every(q => q.g) && rowW > W - 16) {
-                const n = parts.length, H2 = hgt - 12, avail = W - 16;
-                const pitch = d => Math.sqrt(Math.max(0, (d + 4) ** 2 - (H2 - d) ** 2));
-                let lo = 8, hi = H2;
-                for (let it = 0; it < 30; it++) { const d = (lo + hi) / 2; if ((n - 1) * pitch(d) + d <= avail) lo = d; else hi = d; }
-                const d = lo, p2 = pitch(d), x0 = (W - ((n - 1) * p2 + d)) / 2 + d / 2;
-                parts.forEach((q, j) => { const sc2 = d / q.w, cx = x0 + j * p2, cy = 6 + (j % 2 ? H2 - d / 2 : d / 2);
+            // clusters and singles together: each cluster a column the strip's height (or less if it's crowded), and
+            // each run of singles between them a staggered grid; the rows and sizes that fill the width best
+            if (parts.some(q => q.g && q.g.loose) && parts.some(q => q.g && !q.g.loose)) {
+                const H2 = hgt - 10, avail = W - 16, gap = 3, runs = [];
+                parts.forEach(q => { const last = runs[runs.length - 1];
+                    if (q.g.loose && last && last.loose) last.q.push(q); else runs.push({ loose: q.g.loose, q: [q] }); });
+                const geo = (s, R) => { const py = R > 1 ? (H2 - s) / (R - 1) : 0, px = R > 1 ? Math.max(s + gap, 2 * Math.sqrt(Math.max(0, (s + gap) ** 2 - py ** 2))) : s + gap; return { py, px }; };
+                const runW = (r, s, R, c) => { if (!r.loose) return c; const m = r.q.length, R2 = Math.min(R, m), C = Math.ceil(m / R2), { px } = geo(s, R);
+                    return (C - 1) * px + (R2 > 1 && m > R2 - 1 && C > 1 || R2 > 1 && m > 1 ? px / 2 : 0) + s; };
+                const total = (s, R) => { if (R > 2 && 2 * (H2 - s) / (R - 1) < s + gap) return 1e9; const c = Math.min(H2, 2.6 * s); return runs.reduce((t, r) => t + runW(r, s, R, c), 0) + 3 * gap * (runs.length - 1); };
+                let bs = 0, bR = 1;
+                for (let R = 1; R <= 4; R++) { let lo = 0, hi = Math.min(21, R > 1 ? H2 / 1.6 : H2); for (let it = 0; it < 30; it++) { const m2 = (lo + hi) / 2; if (total(m2, R) <= avail) lo = m2; else hi = m2; }
+                    if (lo > bs + 0.3) { bs = lo; bR = R; } }
+                const sz = bs, R = bR, c = Math.min(H2, 2.6 * sz), { py, px } = geo(sz, R);
+                let x = (W - total(sz, R)) / 2;
+                const place = (q, cx, cy, d) => { const sc2 = d / q.w;
                     q.pts.forEach(pt => { mini[pt.i] = { x: cx + pt.x * sc2, y: cy + pt.y * sc2 }; rad[pt.i] = pt.r * sc2; });
-                    q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2;
-                    q.g.rg = { cx, cy, r: q.ringR * sc2 };
+                    q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2; q.g.rg = { cx, cy, r: q.ringR * sc2 };
+                    if (q.g.all) { q.g.ring = { cx, cy, r: q.ringR * sc2 }; q.pts.forEach(pt => goldAll.add(pt.i)); } };
+                runs.forEach(r => { const w = runW(r, sz, R, c);
+                    if (!r.loose) place(r.q[0], x + c / 2, hgt / 2, c);
+                    else { const R2 = Math.min(R, r.q.length), top = hgt / 2 - (R2 - 1) * py / 2;
+                        r.q.forEach((q, j) => { const col = Math.floor(j / R2), row = j % R2; place(q, x + sz / 2 + col * px + (row % 2 ? px / 2 : 0), R2 > 1 ? top + row * py : hgt / 2, sz); }); }
+                    x += w + 3 * gap; });
+                parts.length = 0;
+            }
+            // every piece (cluster or single) the same size, across the width in a staggered grid: as many rows as
+            // give the biggest pieces; each row half a step over from the one above; filled column by column
+            const rowW = parts.reduce((t, q) => t + q.w, 0) + GAP * (parts.length - 1);
+            if (parts.length > 1 && parts.every(q => q.g) && (parts.length > 2 || rowW > W - 16)) {
+                const n = parts.length, H2 = hgt - 10, avail = W - 16, gap = 3;
+                let bestD = 0, bestR = 1;
+                for (let R = 1; R <= Math.min(5, n); R++) {
+                    const C = Math.ceil(n / R);
+                    const fits = d => { if (d > H2) return false; if (R === 1) return (n - 1) * (d + gap) + d <= avail;
+                        const py = (H2 - d) / (R - 1), px = Math.max(d + gap, 2 * Math.sqrt(Math.max(0, (d + gap) ** 2 - py ** 2)));
+                        if (R > 2 && 2 * py < d + gap) return false;      // rows two apart sit straight above each other
+                        return (C - 1) * px + px / 2 + d <= avail; };
+                    let lo = 0, hi = H2; for (let it = 0; it < 30; it++) { const d = (lo + hi) / 2; if (fits(d)) lo = d; else hi = d; }
+                    if (lo > bestD + 0.3) { bestD = lo; bestR = R; } }
+                const d = bestD, R = bestR, C = Math.ceil(n / R), py = R > 1 ? (H2 - d) / (R - 1) : 0;
+                const px = R > 1 ? Math.max(d + gap, 2 * Math.sqrt(Math.max(0, (d + gap) ** 2 - py ** 2))) : d + gap;
+                const span = (C - 1) * px + (R > 1 ? px / 2 : 0) + d, x0 = (W - span) / 2 + d / 2;
+                parts.forEach((q, j) => { const col = Math.floor(j / R), row = j % R, sc2 = Math.min(d, q.g.loose ? 21 : d) / q.w;   // a single never grows past a fair size
+                    const cx = x0 + col * px + (row % 2 ? px / 2 : 0), cy = R > 1 ? 5 + d / 2 + row * py : hgt / 2;
+                    q.pts.forEach(pt => { mini[pt.i] = { x: cx + pt.x * sc2, y: cy + pt.y * sc2 }; rad[pt.i] = pt.r * sc2; });
+                    q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2; q.g.rg = { cx, cy, r: q.ringR * sc2 };
                     if (q.g.all) { q.g.ring = { cx, cy, r: q.ringR * sc2 }; q.pts.forEach(pt => goldAll.add(pt.i)); } });
                 parts.length = 0;
             }
@@ -564,11 +633,17 @@ ${lines}${boxes}</svg>`;
             CL.segs.forEach(g => { const G = CL.groups[g.gi], a2 = an.seg.get(g.key); if (G.just && a2) G.T = Math.max(G.T, a2[0] + a2[1]); });
             // a tier card's cluster: a grey ring round it always, and a lighter line along the ring for how far
             // into the current tier it is (from the top, clockwise); finished, the gold ring takes over
+            // a counter on its own (a collectible: 12 of 30) gets the same: grey ring, lighter line for how far along
             CL.groups.forEach(G => { const tc = G.own !== null && list[G.own].type === 'tier' ? list[G.own]._orig : null;
-                if (!tc || !G.rg || (G.all && !G.just)) return;
-                const { cx, cy, r } = G.rg, cur = +tc.state.current || 0; let prev = 0, amt = 0;
-                for (const t of tc.state.tiers || []) { const a = parseInt(t.amount) || 0; if (cur < prev + a) { amt = a; break; } prev += a; }
-                const fr = amt ? Math.max(0, Math.min(1, (cur - prev) / amt)) : 0;
+                const pc = !tc && G.loose && G.idx.length === 1 && list[G.idx[0]].type === 'progress' ? list[G.idx[0]] : null;
+                // every cluster not yet done has the grey ring; only tiers and counters draw their progress on it
+                if (!G.rg || (G.all && !G.just) || G.solo || (G.loose && !pc)) return;
+                let fr = 0;
+                if (pc) { const tot = +pc.state.total || 0; fr = tot ? Math.max(0, Math.min(1, (+pc.state.current || 0) / tot)) : 0; }
+                else if (tc) { const cur = +tc.state.current || 0; let prev = 0, amt = 0;
+                    for (const t of tc.state.tiers || []) { const a = parseInt(t.amount) || 0; if (cur < prev + a) { amt = a; break; } prev += a; }
+                    fr = amt ? Math.max(0, Math.min(1, (cur - prev) / amt)) : 0; }
+                const { cx, cy, r } = G.rg;
                 road += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1.6"/>`;
                 if (fr > 0 && !G.all) road += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="${fr.toFixed(3)} 2" transform="rotate(-90 ${cx} ${cy})"/>`; });
             CL.groups.forEach(G => { if (!G.ring) return;
@@ -646,10 +721,10 @@ ${lines}${boxes}</svg>`;
     // the strip for these cards. key: which nest and tab (a new key draws without animating); jump(card, mid): go to it
     function mini(container, components, key, free, jump) {
         css();
-        const list = expandTiers(components.filter(c => TYPES.includes(c.type) || c.type === 'tier'));
+        const list = expandItems(expandTiers(gather(components.filter(c => TYPES.includes(c.type) || c.type === 'tier'))));
         if (list.filter(c => !isDiv(c)).length < 2) return;
         // tier cards always gather into clusters, on any tab (the first tab too)
-        M.free = !!free || list.some(c => c.type === 'tierstep'); M.lk = links(list, M.free);
+        M.free = !!free || list.some(c => c.type === 'tierstep' || c.state.mapGroup); M.lk = links(list, M.free);
         COLS_F = Math.max(4, Math.min(8, Math.round((container.clientWidth || window.innerWidth) / 95)));
         const CL = M.free ? freeLayout(list) : null, st = sStatuses(list, M.lk, M.free), f = sFlow(list, M.lk);
         // the roads that are on now, against last time: new ones draw on, lost ones pull back, one after another
@@ -664,8 +739,95 @@ ${lines}${boxes}</svg>`;
         M.sKey = key; M.sPrev = { trav: new Set(segs.filter(g => g.on).map(g => g.key)), st };
         strip(container, list, st, f, CL, { seg, at, total: t, old: P ? P.st : null, jump });
     }
+    // a group's cards side by side, wherever they sit in the list: at the first one's place, its centre card first,
+    // then the rest in the order they were added
+    function gather(cards) {
+        const out = [], seen = new Set();
+        cards.forEach(c => { const g = c.state.mapGroup; if (!g || c.type === 'tier') { out.push(c); return; }
+            if (seen.has(g)) return; seen.add(g);
+            out.push(...cards.filter(x => x.state.mapGroup === g).sort((a, b) => (b.state.mapHub ? 1 : 0) - (a.state.mapHub ? 1 : 0) || (a.state.mapOrder || 0) - (b.state.mapOrder || 0))); });
+        return out;
+    }
+
+    // ----- connect mode (STANDARD): tap cards to gather them into clusters for the mini map -----
+    // A group is a name on its cards (mapGroup), their order (mapOrder), maybe a centre card (mapHub), and how it's
+    // done: in order (each card after the first follows the one before: mapLink) or any order (mapAny).
+    const GCOL = ['#e8a33d', '#5fb0e8', '#e86a8f', '#7fd17a', '#b08be8', '#e8d35f', '#5fd6c8', '#e8875f'];
+    const KEYS = ['mapGroup', 'mapOrder', 'mapHub', 'mapLink', 'mapAny'];
+    function tidy(cards, g) {
+        const mem = gather(cards.filter(c => c.state.mapGroup === g)), any = mem.some(c => c.state.mapAny);
+        let first = true;
+        mem.forEach((c, k) => { c.state.mapOrder = k; c.state.mapAny = any || undefined;
+            if (c.state.mapHub) { c.state.mapLink = undefined; return; }
+            c.state.mapLink = !any && !first ? true : undefined; first = false; });
+    }
+    function connect(container, components, onChange, key) {
+        const C = M.conn && M.conn.key === key ? M.conn : null;
+        const cards = components.filter(c => TYPES.includes(c.type) && !isDiv(c));
+        const names = [...new Set(gather(cards).map(c => c.state.mapGroup).filter(Boolean))];
+        const col = g => GCOL[names.indexOf(g) % GCOL.length];
+        const label = g => { const h = cards.find(c => c.state.mapGroup === g && c.state.mapHub); return h ? title(h) : 'GROUP ' + (names.indexOf(g) + 1); };
+        const redo = () => onChange();
+        const foot = document.getElementById('frozenFooter'), fh = foot && foot.offsetHeight ? Math.max(0, window.innerHeight - foot.getBoundingClientRect().top) : 0;
+        // not connecting: a second footer above the build footer that says to tap it; tapped, it becomes the mini
+        // map, and the build footer below gives way to the connect options
+        if (!C) {
+            const bar = document.createElement('div');
+            bar.className = 'jjnm-ask'; bar.style.bottom = fh + 'px';
+            bar.textContent = 'TAP HERE TO CONNECT CARDS';
+            bar.onclick = () => { M.conn = { key, g: null }; redo(); };
+            container.appendChild(bar);
+            const sp = document.createElement('div'); sp.style.height = (SH + 8) + 'px'; container.appendChild(sp);
+            return false;
+        }
+        const g = C.g && names.includes(C.g) ? C.g : null; C.g = g;
+        const any = g && cards.some(c => c.state.mapGroup === g && c.state.mapAny);
+        const opt = document.createElement('div');
+        opt.className = 'jjnm-opts'; opt.style.height = (fh || 96) + 'px';
+        opt.innerHTML = `<div class="hint">${g ? `<b style="color:${col(g)}">${esc(label(g))}</b> · ${(() => { const m = cards.filter(c => c.state.mapGroup === g); return m.length === 1 && (m[0].state.items || []).length > 1 ? 'its ' + m[0].state.items.length + ' items make the cluster' : 'tap to add or take out · hold for the middle'; })()}` : 'TAP A CARD TO START A GROUP, OR A COLOURED ONE TO EDIT IT'}</div>
+            <div class="row">${g ? `<div class="t ${any ? '' : 'on'}" data-c="ord">IN<br>ORDER</div><div class="t ${any ? 'on' : ''}" data-c="any">ANY<br>ORDER</div><div class="t" data-c="new">NEW<br>GROUP</div><div class="t" data-c="clr">CLEAR</div>` : ''}<div class="t done" data-c="done">DONE</div></div>`;
+        const act = { ord: () => { cards.forEach(c => { if (c.state.mapGroup === g) c.state.mapAny = undefined; }); tidy(cards, g); },
+            any: () => { cards.forEach(c => { if (c.state.mapGroup === g) c.state.mapAny = true; }); tidy(cards, g); },
+            new: () => { C.g = null; },
+            clr: () => { cards.forEach(c => { if (c.state.mapGroup === g) KEYS.forEach(k => delete c.state[k]); }); C.g = null; },
+            done: () => { M.conn = null; } };
+        opt.querySelectorAll('[data-c]').forEach(b2 => b2.onclick = () => { act[b2.dataset.c](); redo(); });
+        container.appendChild(opt);
+        // each card gets a cover: taps go to grouping, not to the card
+        const put = (c, gname, hub) => { const old = c.state.mapGroup;
+            KEYS.forEach(k => delete c.state[k]);
+            if (gname) { c.state.mapGroup = gname; c.state.mapOrder = 1e6; if (hub) c.state.mapHub = true;
+                if (cards.some(x => x !== c && x.state.mapGroup === gname && x.state.mapAny)) c.state.mapAny = true; tidy(cards, gname); }
+            if (old && old !== gname) tidy(cards, old); };
+        components.forEach((c, k) => { if (!cards.includes(c)) return;
+            const w = container.querySelector(`[data-component-index="${k}"]`); if (!w) return;
+            w.style.position = 'relative';
+            const cg = c.state.mapGroup, cover = document.createElement('div');
+            cover.className = 'jjnm-cover' + (cg ? ' in' : '') + (cg && cg === g ? ' cur' : '');
+            if (cg) { cover.style.setProperty('--gc', col(cg));
+                cover.innerHTML = `<span class="badge">${c.state.mapHub ? '●' : (c.state.mapOrder || 0) + (cards.some(x => x.state.mapGroup === cg && x.state.mapHub) ? 0 : 1)}</span>`; }
+            let held = null, longDone = false;
+            cover.onpointerdown = e => { longDone = false; held = setTimeout(() => { longDone = true;
+                // hold: this card becomes the middle of the group being made (joining it if it wasn't in)
+                const gname = g || 'g' + Date.now().toString(36);
+                if (c.state.mapHub && cg === gname) { delete c.state.mapHub; c.state.mapOrder = -1; tidy(cards, gname); }
+                else { cards.forEach(x => { if (x.state.mapGroup === gname) delete x.state.mapHub; }); put(c, gname, true); }
+                C.g = gname; if (navigator.vibrate) navigator.vibrate(15); redo(); }, 450); };
+            cover.onpointerup = cover.onpointerleave = cover.onpointercancel = () => clearTimeout(held);
+            cover.onclick = e => { e.stopPropagation(); if (longDone) return;
+                if (!g) { if (cg) C.g = cg; else { C.g = 'g' + Date.now().toString(36); put(c, C.g); } }
+                else if (cg === g) put(c, null);
+                else put(c, g);
+                redo(); };
+            w.appendChild(cover); });
+    }
+
     // in STANDARD: tapping scrolls to that card
     function renderStrip(container, components, opts) {
+        if (opts && opts.key && M.conn && M.conn.key !== opts.key) M.conn = null;
+        css();
+        if (opts && opts.onChange) { if (connect(container, components, opts.onChange, opts.key) === false) return; }   // BUILD: the strip only while connecting
+        else M.conn = null;   // CONNECT is in BUILD only
         mini(container, components, opts && opts.key, opts && opts.free, (c, mid) => {
             const k = components.indexOf(c), el = container.querySelector(`[data-component-index="${k}"]`);
             if (el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY + el.offsetHeight / 2 - mid)); });

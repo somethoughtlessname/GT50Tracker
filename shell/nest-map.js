@@ -527,6 +527,7 @@ ${lines}${boxes}</svg>`;
                 parts.forEach((q, j) => { const sc2 = d / q.w, cx = x0 + j * p2, cy = 6 + (j % 2 ? H2 - d / 2 : d / 2);
                     q.pts.forEach(pt => { mini[pt.i] = { x: cx + pt.x * sc2, y: cy + pt.y * sc2 }; rad[pt.i] = pt.r * sc2; });
                     q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2;
+                    q.g.rg = { cx, cy, r: q.ringR * sc2 };
                     if (q.g.all) { q.g.ring = { cx, cy, r: q.ringR * sc2 }; q.pts.forEach(pt => goldAll.add(pt.i)); } });
                 parts.length = 0;
             }
@@ -552,7 +553,7 @@ ${lines}${boxes}</svg>`;
                 let y = hgt / 2 - ch / 2;
                 c.forEach(q => { const cx = x + cwid / 2, cy = y + q.h * sc2 / 2;
                     q.pts.forEach(pt => { mini[pt.i] = { x: cx + pt.x * sc2, y: cy + pt.y * sc2 }; rad[pt.i] = pt.r * sc2; });
-                    if (q.g) { q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2;
+                    if (q.g) { q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2; q.g.rg = { cx, cy, r: q.ringR * sc2 };
                         if (q.g.all) { q.g.ring = { cx, cy, r: q.ringR * sc2 }; q.pts.forEach(pt => goldAll.add(pt.i)); } }
                     y += q.h * sc2 + VG * k; });
                 x += cwid + GAP * k; });
@@ -561,6 +562,15 @@ ${lines}${boxes}</svg>`;
             // and its gold ring draws round it from a random point
             CL.groups.forEach(G => { G.just = G.all && an.old && !G.idx.every(i => an.old[i] === 'done'); G.T = 0; });
             CL.segs.forEach(g => { const G = CL.groups[g.gi], a2 = an.seg.get(g.key); if (G.just && a2) G.T = Math.max(G.T, a2[0] + a2[1]); });
+            // a tier card's cluster: a grey ring round it always, and a lighter line along the ring for how far
+            // into the current tier it is (from the top, clockwise); finished, the gold ring takes over
+            CL.groups.forEach(G => { const tc = G.own !== null && list[G.own].type === 'tier' ? list[G.own]._orig : null;
+                if (!tc || !G.rg || (G.all && !G.just)) return;
+                const { cx, cy, r } = G.rg, cur = +tc.state.current || 0; let prev = 0, amt = 0;
+                for (const t of tc.state.tiers || []) { const a = parseInt(t.amount) || 0; if (cur < prev + a) { amt = a; break; } prev += a; }
+                const fr = amt ? Math.max(0, Math.min(1, (cur - prev) / amt)) : 0;
+                road += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1.6"/>`;
+                if (fr > 0 && !G.all) road += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="${fr.toFixed(3)} 2" transform="rotate(-90 ${cx} ${cy})"/>`; });
             CL.groups.forEach(G => { if (!G.ring) return;
                 const ring = `<circle cx="${G.ring.cx}" cy="${G.ring.cy}" r="${G.ring.r}" fill="none" stroke="var(--gold)" stroke-width="1.6"`;
                 road += G.just ? `${ring} pathLength="1" transform="rotate(${Math.round(Math.random() * 360)} ${G.ring.cx} ${G.ring.cy})" style="stroke-dasharray:1.1 2;animation:jjnmRing 600ms ease ${G.T + 350}ms both"/>` : ring + '/>'; });

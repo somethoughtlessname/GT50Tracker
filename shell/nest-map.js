@@ -524,7 +524,7 @@ ${lines}${boxes}</svg>`;
     function strip(container, list, st, f, CL, an) {
         if (M.stripOff) { window.removeEventListener('scroll', M.stripOff); M.stripOff = null; }
         container.querySelectorAll('.jjnm-strip, .jjnm-sp, .jjnm-shade').forEach(x => x.remove());     // redrawn in place
-        const W = window.innerWidth, big = !!M.big, H = big ? Math.round(window.innerHeight * 0.5) : SH, opening = big && M.big === 'opening';
+        const W = window.innerWidth, big = !!M.big, H = big ? Math.round(window.innerHeight * 0.75) : SH, opening = big && M.big === 'opening';
         if (opening) M.big = true;
         if (!big) document.body.style.overflow = '';
         let road = '', dots = '', lbl = '', proad = '';
@@ -674,7 +674,7 @@ ${lines}${boxes}</svg>`;
             CL.groups.forEach(G => { if (G.own !== null) ownHub.set(G.own, G); });
         }
         const at = i => wave ? wave.pt[i] : mini ? mini[i] : null;
-        if (wave && big) { rad = []; keep.forEach(i => { rad[i] = 7; }); }
+        if (wave && big) { rad = []; const rr = Math.max(5, Math.min(12, (wv.gap || 40) * .2)); keep.forEach(i => { rad[i] = rr; }); }
         const RW = big ? 2 : 1;     // the sheet's roads are twice as thick
         if (wave) {
             road += `<path d="${wave.d}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="${2 * RW}" stroke-linecap="round" stroke-dasharray="${0.5 * RW} ${3.5 * RW + (big ? 2 : 0)}"/>`;
@@ -901,11 +901,12 @@ ${lines}${boxes}</svg>`;
     // a short path sits in its row, a long one is a snake right across with round ends. Everything shrinks
     // together (rings, gaps, stops, spacing) until it fits the sheet.
     function layBig(toks, W, Hmax, place, stop, f, named) {
+        let Y0 = 0;
         const run = (k, draw) => {
             const pad = 18 + (named ? 14 : 0), D = 74 * k, gap = 22 * k + (named ? 30 : 0),   /* names round the rings need room that doesn't shrink */ Rr = D / 2, s = 46 * k, avail = W - 2 * pad, nr = Math.max(3, 9 * k);
             const T = []; toks.forEach(t => { if (t.rings) t.rings.forEach(q => T.push({ t: 'cell', q, w: D }));
                 else { const n = t.path.idx.length, w = (n - 1) * s + 2 * nr + 4; T.push(w <= avail ? { t: 'short', idx: t.path.idx, w } : { t: 'long', idx: t.path.idx }); } });
-            let y = 16 * k + (named ? 16 : 0), row = [], rw = 0, prevCells = 0, out = '';
+            let y = (draw ? Y0 : 0) + 16 * k + (named ? 16 : 0), row = [], rw = 0, prevCells = 0, out = '';
             const per = Math.max(1, Math.floor((avail + gap) / (D + gap))), lw = Math.max(1.4, 2.6 * k);
             const seg = (a, b, i0, i1) => { out += pathRoad(`${a.x.toFixed(1)},${a.y.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`, f[i0] && f[i1], lw); };
             const flush = () => { if (!row.length) return;
@@ -933,9 +934,10 @@ ${lines}${boxes}</svg>`;
             flush();
             return { h: y + 10 * k, out };
         };
-        let k = 1;
-        if (run(1, false).h > Hmax) { let lo = .3, hi = 1; for (let it = 0; it < 24; it++) { const m = (lo + hi) / 2; if (run(m, false).h <= Hmax) lo = m; else hi = m; } k = lo; }
-        return run(k, true).out;
+        // as big as fits the sheet (up to 1.4x), shrinking as far as 0.3x when it's full; what's left is shared above and below
+        let k = .3; for (let m = 1.4; m >= .3; m -= .02) if (run(m, false).h <= Hmax) { k = m; break; }
+        const slack = Math.max(0, (Hmax - run(k, false).h) / 2);
+        Y0 = slack; return run(k, true).out;
     }
 
     // the smallest circle round a few points (checked by pairs and threes; clusters are small)
@@ -1103,16 +1105,19 @@ ${lines}${boxes}</svg>`;
     // the sheet's road: top to bottom, rows across the width joined by round ends, as few rows as keep the stops
     // about 34px apart along it
     function waveBig(n, W, Hs) {
-        // rows about 60px apart down the sheet (fewer for a short road), joined by round ends that stay on the page
-        const py = 18, C = Math.max(1, Math.min(Math.round((Hs - 2 * py) / 60) + 1, Math.ceil(n / 3)));
-        const dy = C > 1 ? (Hs - 2 * py) / (C - 1) : 0, r = dy / 2, m = Math.max(20, r + 12), w = W - 2 * m;
-        const y0 = C > 1 ? py : Hs / 2;
-        let d = `M ${m} ${y0}`;
-        for (let k = 0; k < C; k++) { const y = y0 + k * dy, ltr = k % 2 === 0, xe = ltr ? m + w : m;
-            d += ` L ${xe} ${y}`; if (k < C - 1) d += ` A ${r} ${r} 0 0 ${ltr ? 1 : 0} ${xe} ${y + dy}`; }
-        const L = measure(d), e = 10, s = Array.from({ length: n }, (_, i) => n > 1 ? e + i * (L - 2 * e) / (n - 1) : L / 2);
+        // rows across the sheet joined by round ends; as many rows as put the stops about 56px apart (rows at
+        // least 44px apart), the road centred in the sheet
+        const build = C => { const py = 22, dy = C > 1 ? Math.min(90, (Hs - 2 * py) / (C - 1)) : 0, r = dy / 2, m = Math.max(24, r + 14), w = W - 2 * m;
+            const y0 = (Hs - (C - 1) * dy) / 2; let d = `M ${m} ${y0}`;
+            for (let k = 0; k < C; k++) { const y = y0 + k * dy, ltr = k % 2 === 0, xe = ltr ? m + w : m;
+                d += ` L ${xe} ${y}`; if (k < C - 1) d += ` A ${r} ${r} 0 0 ${ltr ? 1 : 0} ${xe} ${y + dy}`; }
+            return d; };
+        let C = 1, best = 1e9;
+        for (let c = 1; c <= 20; c++) { if (c > 1 && (Hs - 44) / (c - 1) < 44) break;
+            const sc = Math.abs(measure(build(c)) / Math.max(1, n - 1) - 56); if (sc < best) { best = sc; C = c; } }
+        const d = build(C), L = measure(d), e = 10, s = Array.from({ length: n }, (_, i) => n > 1 ? e + i * (L - 2 * e) / (n - 1) : L / 2);
         const pt = s.map(v => { const p = MEAS.firstChild.getPointAtLength(v); return { x: p.x, y: p.y }; });
-        return { d, L, s, pt };
+        return { d, L, s, pt, gap: n > 1 ? (L - 2 * e) / (n - 1) : 40 };
     }
     // the app calls this before every draw; the map puts the grid back when it draws
     function off() { const b = document.body.style; b.backgroundImage = b.backgroundSize = b.backgroundPosition = ''; if (M.stripOff) { window.removeEventListener('scroll', M.stripOff); M.stripOff = null; } }

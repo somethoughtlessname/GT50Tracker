@@ -613,7 +613,10 @@ ${lines}${boxes}</svg>`;
                 // every cluster and single not yet done has the grey ring; only tiers and counters draw their progress on it
                 if (!G.rg || (G.all && !G.just)) return;
                 let fr = 0;
+                // a list or checklist on its own with items: how many of them are ticked
+                const ic = !tc && !pc && G.loose && G.idx.length === 1 && ['list', 'checklist', 'threshold'].includes(list[G.idx[0]].type) && (list[G.idx[0]].state.items || []).length ? list[G.idx[0]] : null;
                 if (pc) { const tot = +pc.state.total || 0; fr = tot ? Math.max(0, Math.min(1, (+pc.state.current || 0) / tot)) : 0; }
+                else if (ic) { const it = ic.state.items; fr = it.filter(x => x.completed).length / it.length; }
                 else if (tc) { const cur = +tc.state.current || 0; let prev = 0, amt = 0;
                     for (const t of tc.state.tiers || []) { const a = parseInt(t.amount) || 0; if (cur < prev + a) { amt = a; break; } prev += a; }
                     fr = amt ? Math.max(0, Math.min(1, (cur - prev) / amt)) : 0; }
@@ -665,6 +668,8 @@ ${lines}${boxes}</svg>`;
         const foot = document.getElementById('frozenFooter'), fh = foot && foot.offsetHeight ? Math.max(0, window.innerHeight - foot.getBoundingClientRect().top) : 0;
         el.style.bottom = fh + 'px';
         container.appendChild(el);
+        // drawn again mid-animation: carry on from where it had got to
+        if (an.offset) el.querySelectorAll('[style*="animation"]').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => { a.currentTime = an.offset; }); });
         const sp2 = document.createElement('div'); sp2.style.height = (SH + 8) + 'px'; container.appendChild(sp2);
         const band = () => { const t = Math.max(...['frozenHeader', 'frozenTabs'].map(id => { const e = document.getElementById(id); return e ? e.getBoundingClientRect().bottom : 0; }));
             return { t, b: window.innerHeight - SH - fh }; };
@@ -711,7 +716,11 @@ ${lines}${boxes}</svg>`;
             grow.forEach(g => { seg.set(g.key, [t, 160, true]); t += 160; at.set(g.i, t); });
             shrink.forEach(g => { seg.set(g.key, [t, 160, false]); at.set(g.i, t); t += 160; }); }
         M.sKey = key; M.sPrev = { trav: new Set(segs.filter(g => g.on).map(g => g.key)), st };
-        strip(container, list, st, f, CL, { seg, at, total: t, old: P ? P.st : null, jump });
+        let an = { seg, at, total: t, old: P ? P.st : null, jump }, now = performance.now();
+        const same = P && !seg.size && P.st.length === st.length && P.st.every((v, i) => v === st[i]);
+        if (same && M.sLast && M.sLast.key === key && now - M.sLast.t0 < M.sLast.t + 2000) an = { ...M.sLast.an, jump, offset: now - M.sLast.t0 };
+        else M.sLast = { key, an, t0: now, t };
+        strip(container, list, st, f, CL, an);
     }
     // a group's cards side by side, wherever they sit in the list: at the first one's place, its centre card first,
     // then the rest in the order they were added

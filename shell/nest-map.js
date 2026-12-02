@@ -529,14 +529,14 @@ ${lines}${boxes}</svg>`;
             CL.order.forEach(o => {
                 if (o.t === 'div') return;      // section stops aren't shown here
                 // a single mission: one stop of its own, a piece like a cluster; it gets the gold ring once done
-                if (o.t === 'ones') { o.idx.forEach(i => { const r0 = 4, g = { own: null, idx: [i], x: 0, y: 0, ordered: false, loose: true, all: !!f[i] };
-                        CL.groups.push(g); const ringR = r0 + 2.5;
+                if (o.t === 'ones') { o.idx.forEach(i => { const r0 = 6.2, g = { own: null, idx: [i], x: 0, y: 0, ordered: false, loose: true, all: !!f[i] };
+                        CL.groups.push(g); const ringR = 10;     // the node fills its ring, with a little room
                         parts.push({ pts: [{ i, x: 0, y: 0, r: r0 }], w: 2 * (ringR + 1), h: 2 * (ringR + 1), g, sc: 1, hub: { x: 0, y: 0 }, ringR }); });
                     return; }
                 const g = CL.groups[o.gi];
                 // a region with one mission: just that mission's dot, no region stop
                 if (g.own !== null && g.idx.length === 1) { const i = g.idx[0]; g.all = f[i]; g.solo = true;
-                    g.loose = true; g.all = !!f[i]; parts.push({ pts: [{ i, x: 0, y: 0, r: 4 }], w: 15, h: 15, g, sc: 1, hub: { x: 0, y: 0 }, ringR: 6.5 }); return; }
+                    g.loose = true; g.all = !!f[i]; parts.push({ pts: [{ i, x: 0, y: 0, r: 6.2 }], w: 22, h: 22, g, sc: 1, hub: { x: 0, y: 0 }, ringR: 10 }); return; }
                 const ids = (g.own !== null ? [g.own] : []).concat(g.idx), P = ids.map(i => CL.pos[i]);
                 if (g.own === null) P.push(g);                                     // the centre stop
                 let dmin = 1e9; P.forEach((p1, a1) => P.forEach((p2, a2) => { if (a2 > a1) dmin = Math.min(dmin, Math.hypot(p1.x - p2.x, p1.y - p2.y)); }));
@@ -550,36 +550,10 @@ ${lines}${boxes}</svg>`;
                 const w = 2 * (ringR + 1), h = 2 * (ringR + 1);
                 parts.push({ pts, w, h, g, sc, hub: { x: (g.x - mx) * sc, y: (g.y - my) * sc }, ringR });
             });
-            // clusters and singles together: each cluster a column the strip's height (or less if it's crowded), and
-            // each run of singles between them a staggered grid; the rows and sizes that fill the width best
-            if (parts.some(q => q.g && q.g.loose) && parts.some(q => q.g && !q.g.loose)) {
-                const H2 = hgt - 10, avail = W - 16, gap = 3, runs = [];
-                parts.forEach(q => { const last = runs[runs.length - 1];
-                    if (q.g.loose && last && last.loose) last.q.push(q); else runs.push({ loose: q.g.loose, q: [q] }); });
-                const geo = (s, R) => { const py = R > 1 ? (H2 - s) / (R - 1) : 0, px = R > 1 ? Math.max(s + gap, 2 * Math.sqrt(Math.max(0, (s + gap) ** 2 - py ** 2))) : s + gap; return { py, px }; };
-                const runW = (r, s, R, c) => { if (!r.loose) return c; const m = r.q.length, R2 = Math.min(R, m), C = Math.ceil(m / R2), { px } = geo(s, R);
-                    return (C - 1) * px + (R2 > 1 && m > R2 - 1 && C > 1 || R2 > 1 && m > 1 ? px / 2 : 0) + s; };
-                const total = (s, R) => { if (R > 2 && 2 * (H2 - s) / (R - 1) < s + gap) return 1e9; const c = Math.min(H2, 2.6 * s); return runs.reduce((t, r) => t + runW(r, s, R, c), 0) + 3 * gap * (runs.length - 1); };
-                let bs = 0, bR = 1;
-                for (let R = 1; R <= 4; R++) { let lo = 0, hi = Math.min(21, R > 1 ? H2 / 1.6 : H2); for (let it = 0; it < 30; it++) { const m2 = (lo + hi) / 2; if (total(m2, R) <= avail) lo = m2; else hi = m2; }
-                    if (lo > bs + 0.3) { bs = lo; bR = R; } }
-                const sz = bs, R = bR, c = Math.min(H2, 2.6 * sz), { py, px } = geo(sz, R);
-                let x = (W - total(sz, R)) / 2;
-                const place = (q, cx, cy, d) => { const sc2 = d / q.w;
-                    q.pts.forEach(pt => { mini[pt.i] = { x: cx + pt.x * sc2, y: cy + pt.y * sc2 }; rad[pt.i] = pt.r * sc2; });
-                    q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2; q.g.rg = { cx, cy, r: q.ringR * sc2 };
-                    if (q.g.all) { q.g.ring = { cx, cy, r: q.ringR * sc2 }; q.pts.forEach(pt => goldAll.add(pt.i)); } };
-                runs.forEach(r => { const w = runW(r, sz, R, c);
-                    if (!r.loose) place(r.q[0], x + c / 2, hgt / 2, c);
-                    else { const R2 = Math.min(R, r.q.length), top = hgt / 2 - (R2 - 1) * py / 2;
-                        r.q.forEach((q, j) => { const col = Math.floor(j / R2), row = j % R2; place(q, x + sz / 2 + col * px + (row % 2 ? px / 2 : 0), R2 > 1 ? top + row * py : hgt / 2, sz); }); }
-                    x += w + 3 * gap; });
-                parts.length = 0;
-            }
             // every piece (cluster or single) the same size, across the width in a staggered grid: as many rows as
             // give the biggest pieces; each row half a step over from the one above; filled column by column
             const rowW = parts.reduce((t, q) => t + q.w, 0) + GAP * (parts.length - 1);
-            if (parts.length > 1 && parts.every(q => q.g) && (parts.length > 2 || rowW > W - 16)) {
+            if (parts.length > 1 && parts.every(q => q.g)) {
                 const n = parts.length, H2 = hgt - 10, avail = W - 16, gap = 3;
                 let bestD = 0, bestR = 1;
                 for (let R = 1; R <= Math.min(5, n); R++) {
@@ -593,7 +567,7 @@ ${lines}${boxes}</svg>`;
                 const d = bestD, R = bestR, C = Math.ceil(n / R), py = R > 1 ? (H2 - d) / (R - 1) : 0;
                 const px = R > 1 ? Math.max(d + gap, 2 * Math.sqrt(Math.max(0, (d + gap) ** 2 - py ** 2))) : d + gap;
                 const span = (C - 1) * px + (R > 1 ? px / 2 : 0) + d, x0 = (W - span) / 2 + d / 2;
-                parts.forEach((q, j) => { const col = Math.floor(j / R), row = j % R, sc2 = Math.min(d, q.g.loose ? 21 : d) / q.w;   // a single never grows past a fair size
+                parts.forEach((q, j) => { const col = Math.floor(j / R), row = j % R, sc2 = d / q.w;
                     const cx = x0 + col * px + (row % 2 ? px / 2 : 0), cy = R > 1 ? 5 + d / 2 + row * py : hgt / 2;
                     q.pts.forEach(pt => { mini[pt.i] = { x: cx + pt.x * sc2, y: cy + pt.y * sc2 }; rad[pt.i] = pt.r * sc2; });
                     q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2; q.g.rg = { cx, cy, r: q.ringR * sc2 };
@@ -636,8 +610,8 @@ ${lines}${boxes}</svg>`;
             // a counter on its own (a collectible: 12 of 30) gets the same: grey ring, lighter line for how far along
             CL.groups.forEach(G => { const tc = G.own !== null && list[G.own].type === 'tier' ? list[G.own]._orig : null;
                 const pc = !tc && G.loose && G.idx.length === 1 && list[G.idx[0]].type === 'progress' ? list[G.idx[0]] : null;
-                // every cluster not yet done has the grey ring; only tiers and counters draw their progress on it
-                if (!G.rg || (G.all && !G.just) || G.solo || (G.loose && !pc)) return;
+                // every cluster and single not yet done has the grey ring; only tiers and counters draw their progress on it
+                if (!G.rg || (G.all && !G.just)) return;
                 let fr = 0;
                 if (pc) { const tot = +pc.state.total || 0; fr = tot ? Math.max(0, Math.min(1, (+pc.state.current || 0) / tot)) : 0; }
                 else if (tc) { const cur = +tc.state.current || 0; let prev = 0, amt = 0;

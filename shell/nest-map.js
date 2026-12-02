@@ -248,6 +248,7 @@
             .jjnm-opts .row:empty { display: none; }
             .jjnm-opts .t { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.05; font-size: 11px; font-weight: 900; letter-spacing: .5px; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: 6px; cursor: pointer; }
             .jjnm-opts .t.on { background: var(--color-5); color: #fff; }
+            .jjnm-opts .t.off { background: #6b7280; color: #9aa3ae; cursor: default; }
             .jjnm-opts .t.done { background: var(--color-4); color: #fff; }
             .jjnm-conn { position: fixed; left: 0; right: 0; z-index: 51; background: var(--bg-3); border-top: var(--border-width) solid #000; padding: 6px 8px; box-sizing: border-box; }
             .jjnm-conn.off { background: none; border: 0; left: auto; padding: 0 8px 8px; }
@@ -461,6 +462,8 @@ ${lines}${boxes}</svg>`;
             const gname = c.state.mapGroup;
             if (gname) { const idx = [i]; let j = i + 1; while (j < list.length && list[j].state.mapGroup === gname) idx.push(j++);
                 // a group of just one card is just a single stop
+                // a path: its cards are stops along a road of their own, not a cluster
+                if (idx.length > 1 && idx.some(k => list[k].state.mapPath)) { units.push({ t: 'path', idx }); i = j; continue; }
                 if (idx.length > 1) { units.push({ t: 'grp', name: gname, idx, ordered: idx.slice(1).every(k => M.lk[k]) }); i = j; continue; } }
             units.push({ t: 'one', i }); i++;
         }
@@ -476,7 +479,8 @@ ${lines}${boxes}</svg>`;
         secs.forEach(sec => {
             base += rows.length; rows = [];
             sec.filter(u => u.t === 'div').forEach(u => { row(0)[0] = true; pos[u.i] = { x: 0, y: base * RH2 }; order.push({ t: 'div', i: u.i }); });
-            sec.filter(u => u.t === 'grp').forEach(u => {
+            sec.filter(u => u.t === 'grp' || u.t === 'path').forEach(u => {
+                if (u.t === 'path') { u.idx.forEach(i => { pos[i] = { x: 0, y: base * RH2 }; }); order.push({ t: 'path', idx: u.idx }); return; }
                 // a group led by a card of its own (mapHub, like a region) has that card in the middle
                 const own = list[u.idx[0]].state.mapHub, mem = own ? u.idx.slice(1) : u.idx, n = mem.length;
                 u.ordered = n > 1 && mem.slice(1).every(k => M.lk[k]);
@@ -489,6 +493,7 @@ ${lines}${boxes}</svg>`;
                 const w = Math.min(GW, Math.ceil((2 * ext + 90) / CW)), h = Math.ceil((bot - top + 80) / RH2);
                 const [r, c] = take(w, h), cx = (c + (w - 1) / 2) * CW, cy = (base + r) * RH2 - top + 10;
                 const hub = { x: cx, y: cy, name: u.name, idx: mem, ordered: u.ordered, own: own ? u.idx[0] : null, gi: groups.length };
+                order.push({ t: 'grp', gi: groups.length });
                 groups.push(hub);
                 if (own) pos[u.idx[0]] = { x: cx, y: cy }; else hubs.push(hub);
                 mem.forEach((i, q) => { pos[i] = { x: cx + spots[q][0], y: cy + spots[q][1] }; });
@@ -501,7 +506,7 @@ ${lines}${boxes}</svg>`;
                     if (!spiral) segs.push({ gi: groups.length - 1, key: 'c' + first, i: first, d: arc(pos[last], pos[first]), pa: pos[last], pb: pos[first], onf: f => mem.every(k => f[k]) });
                 } else if (n <= 8) mem.forEach(i => segs.push({ gi: groups.length - 1, key: 's' + i, i, d: spoke(hub, pos[i]), pa: hub, pb: pos[i], onf: f => f[i] }));
             });
-            sec.filter(u => u.t === 'grp').forEach((u, q, arr) => order.push({ t: 'grp', gi: groups.length - arr.length + q }));
+
             const ones = sec.filter(u => u.t === 'one').map(u => u.i); if (ones.length) order.push({ t: 'ones', idx: ones });
             sec.filter(u => u.t === 'one').forEach(u => { const [r, c] = take(1, 1); pos[u.i] = { x: c * CW, y: (base + r) * RH2 }; });
         });
@@ -522,7 +527,7 @@ ${lines}${boxes}</svg>`;
         const W = window.innerWidth, big = !!M.big, H = big ? Math.round(window.innerHeight * 0.5) : SH, opening = big && M.big === 'opening';
         if (opening) M.big = true;
         if (!big) document.body.style.overflow = '';
-        let road = '', dots = '', lbl = '';
+        let road = '', dots = '', lbl = '', proad = '';
         // the road tab: one even wave, up and down with a loop at each end, and every stop spaced evenly
         // along it, loops included
         // the mini map leaves out divider stops (sections, acts): only missions are spaced along it
@@ -541,6 +546,7 @@ ${lines}${boxes}</svg>`;
             const parts = [];
             CL.order.forEach(o => {
                 if (o.t === 'div') return;      // section stops aren't shown here
+                if (o.t === 'path') { parts.push({ path: true, idx: o.idx }); return; }   // a path: its stops along a road
                 // a single mission: one stop of its own, a piece like a cluster; it gets the gold ring once done
                 if (o.t === 'ones') { o.idx.forEach(i => { const r0 = 6.2, g = { own: null, idx: [i], x: 0, y: 0, ordered: false, loose: true, all: !!f[i] };
                         CL.groups.push(g); const ringR = 10;     // the node fills its ring, with a little room
@@ -563,29 +569,21 @@ ${lines}${boxes}</svg>`;
                 const w = 2.1 * ringR, h = 2.1 * ringR;     // the ring takes the same share of every piece, so all rings match
                 parts.push({ pts, w, h, g, sc, hub: { x: (g.x - mx) * sc, y: (g.y - my) * sc }, ringR });
             });
-            // every piece (cluster or single) the same size, across the width in a staggered grid: as many rows as
-            // give the biggest pieces; each row half a step over from the one above; filled column by column
-            const rowW = parts.reduce((t, q) => t + q.w, 0) + GAP * (parts.length - 1);
-            if (parts.length > 1 && parts.every(q => q.g)) {
-                const n = parts.length, named = big && list.some(c => c.type === 'tier' || c.type === 'progress' || c.type === 'itemstep'), H2 = hgt - 10 - (named ? 14 : 0), avail = W - (big ? 40 : 16) - (named ? 20 : 0), gf = big ? (named ? .75 : .3) : 0;   // the sheet leaves more room round each piece
-                let bestD = 0, bestR = 1;
-                for (let R = 1; R <= Math.min(big ? 14 : 5, n); R++) {
-                    const C = Math.ceil(n / R);
-                    const fits = d => { const gap = Math.max(3, d * gf); if (d > H2) return false; if (R === 1) return (n - 1) * (d + gap) + d <= avail;
-                        const py = Math.min((H2 - d) / (R - 1), big ? (d + gap) * .87 : 1e9), px = Math.max(d + gap, 2 * Math.sqrt(Math.max(0, (d + gap) ** 2 - py ** 2)));
-                        if (R > 2 && 2 * py < d + gap) return false;      // rows two apart sit straight above each other
-                        return (C - 1) * px + px / 2 + d <= avail; };
-                    let lo = 0, hi = Math.min(H2, big ? 110 : H2); for (let it = 0; it < 30; it++) { const d = (lo + hi) / 2; if (fits(d)) lo = d; else hi = d; }
-                    if (lo > bestD + 0.3) { bestD = lo; bestR = R; } }
-                const d = bestD, R = bestR, C = Math.ceil(n / R), gap = Math.max(3, d * gf), py = R > 1 ? Math.min((H2 - d) / (R - 1), big ? (d + gap) * .87 : 1e9) : 0;
-                const px = R > 1 ? Math.max(d + gap, 2 * Math.sqrt(Math.max(0, (d + gap) ** 2 - py ** 2))) : d + gap;
-                const span = (C - 1) * px + (R > 1 ? px / 2 : 0) + d, x0 = (W - span) / 2 + d / 2;
-                const tall = R > 1 ? (R - 1) * py + d : d, ytop = 5 + (named ? 14 : 0) + Math.max(0, (H2 - tall) / 2);
-                parts.forEach((q, j) => { const col = Math.floor(j / R), row = j % R, sc2 = d / q.w;
-                    const cx = x0 + col * px + (row % 2 ? px / 2 : 0), cy = R > 1 ? ytop + d / 2 + row * py : hgt / 2;
+            // the layout: in order, runs of rings (clusters and singles, all one size) and paths. On the strip the
+            // rings sit in staggered lines and a path is a looped road; on the sheet, rows from the top (rings in a
+            // honeycomb, a short path in the row, a long one a snake right across), all shrunk together to fit.
+            if (parts.length) {
+                const toks = []; parts.forEach(q => { const last = toks[toks.length - 1];
+                    if (q.path) toks.push({ path: q }); else if (last && last.rings) last.rings.push(q); else toks.push({ rings: [q] }); });
+                const place = (q, cx, cy, d) => { const sc2 = d / q.w;
                     q.pts.forEach(pt => { mini[pt.i] = { x: cx + pt.x * sc2, y: cy + pt.y * sc2 }; rad[pt.i] = pt.r * sc2; });
                     q.g.mx = cx + q.hub.x * sc2; q.g.my = cy + q.hub.y * sc2; q.g.ms = q.sc * sc2; q.g.rg = { cx, cy, r: q.ringR * sc2 };
-                    if (q.g.all) { q.g.ring = { cx, cy, r: q.ringR * sc2 }; q.pts.forEach(pt => goldAll.add(pt.i)); } });
+                    if (q.g.all) { q.g.ring = { cx, cy, r: q.ringR * sc2 }; q.pts.forEach(pt => goldAll.add(pt.i)); } };
+                const stop = (i, x, y, r) => { mini[i] = { x, y }; rad[i] = r; };
+                const named = big && list.some(c => c.type === 'tier' || c.type === 'progress' || c.type === 'itemstep');
+                const roads = big ? layBig(toks, W, hgt, place, stop, f, named) : layMini(toks, W, hgt, place, stop, f);
+                proad += roads;
+                toks.forEach(t => { if (t.path && t.path.idx.every(i => f[i])) t.path.idx.forEach(i => goldAll.add(i)); });
                 parts.length = 0;
             }
             // columns of pieces; while it's too wide, neighbouring clusters share a column, one above the other
@@ -695,7 +693,7 @@ ${lines}${boxes}</svg>`;
         const el = document.createElement('div');
         el.className = 'jjnm-strip' + (big ? ' big' : '');
         el.style.height = H + 'px';
-        el.innerHTML = (big ? '<div class="bgl"><div class="grab"></div></div>' : '') + `<svg width="${W}" height="${H - 3 - (big ? 22 : 0)}"${big ? ' style="position:relative;margin-top:22px"' : ''}><g class="road">${road}</g>${dots}${lbl ? `<g class="lbl"${opening ? ' style="animation:jjnmIn 220ms ease 400ms both"' : ''}>${lbl}</g>` : ''}</svg>`;
+        el.innerHTML = (big ? '<div class="bgl"><div class="grab"></div></div>' : '') + `<svg width="${W}" height="${H - 3 - (big ? 22 : 0)}"${big ? ' style="position:relative;margin-top:22px"' : ''}><g class="road">${road}</g>${proad ? `<g class="proad"${opening ? ' style="animation:jjnmIn 260ms ease 520ms both"' : ''}>${proad}</g>` : ''}${dots}${lbl ? `<g class="lbl"${opening ? ' style="animation:jjnmIn 220ms ease 400ms both"' : ''}>${lbl}</g>` : ''}</svg>`;
         const foot = document.getElementById('frozenFooter'), fh = foot && foot.offsetHeight ? Math.max(0, window.innerHeight - foot.getBoundingClientRect().top) : 0;
         el.style.bottom = fh + 'px';
         // opened up: the page behind dims, and tapping it (or the handle) folds the map back down
@@ -705,6 +703,8 @@ ${lines}${boxes}</svg>`;
         // the pieces (each cluster or single, by its ring), so the map can move them between the strip and the sheet
         const pieces = CL ? CL.groups.filter(G => G.rg).map(G => ({ key: G.own !== null ? G.own : G.idx[0], cx: G.rg.cx, cy: G.rg.cy, r: Math.max(4, G.rg.r),
             fill: G.idx.every(i => f[i]) ? 'var(--gold)' : G.idx.some(i => f[i]) ? FILLD : LATER })) : [];
+        // each stop of a path is a piece of its own
+        if (CL) CL.order.forEach(o => { if (o.t === 'path') o.idx.forEach(i => { if (mini[i]) pieces.push({ key: 'p' + i, cx: mini[i].x, cy: mini[i].y, r: Math.max(3, rad[i]) + 1 }); }); });
         const svgEl = el.querySelector('svg');
         if (!big) { const b = svgEl.getBoundingClientRect(); M.small = pieces.map(P => ({ key: P.key, sx: b.left + P.cx, sy: b.top + P.cy, r: P.r }));
             M.smallW = wave ? keep.map(i => ({ i, sx: b.left + wave.pt[i].x, sy: b.top + wave.pt[i].y })) : null; }
@@ -719,7 +719,7 @@ ${lines}${boxes}</svg>`;
         const fold = after => { if (M.folding) return; M.folding = true; M.big = false; document.body.style.overflow = '';
             const sh = container.querySelector('.jjnm-shade'); if (sh) sh.classList.add('out');
             let t;
-            const lb = svgEl.querySelector('.lbl'); if (lb) lb.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'both' });
+            svgEl.querySelectorAll('.lbl, .proad').forEach(lb => lb.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'both' }));
             if (wave) { svgEl.querySelector('.road').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'both' }); t = morphW(el, svgEl, wave, keep, M.smallW || [], false, 140); M.drawIn = true; }
             else t = morph(el, svgEl, pieces, M.small || [], false);
             setTimeout(() => reveal(false, 520), Math.max(0, t - 520));
@@ -741,7 +741,7 @@ ${lines}${boxes}</svg>`;
             svg.onpointermove = ev => { if (!drag && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) drag = true; if (drag && !big) go(ev.clientX, ev.clientY); };
             svg.onpointerup = ev => { svg.onpointermove = svg.onpointerup = null; if (drag) return;
                 if (!big) { M.big = 'opening';
-                    const lb = svgEl.querySelector('.lbl'); if (lb) lb.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'both' });
+                    svgEl.querySelectorAll('.lbl, .proad').forEach(lb => lb.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'both' }));
             if (wave) { svgEl.querySelector('.road').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'both' }); setTimeout(() => M.redraw && M.redraw(), 150); }
                     else M.redraw && M.redraw();
                     return; }
@@ -834,6 +834,99 @@ ${lines}${boxes}</svg>`;
         svg.querySelector('.road').setAttribute('mask', `url(#${id})`);
     }
 
+    // ----- paths, and the free tabs' layouts -----
+    // A path on the strip is a looped road like the story wave: up and down, round half-circle ends, its stops
+    // spaced evenly along it with one on every turn, so every loop looks the same. Packed: tighter loops, the
+    // stops kept a fair size.
+    function loops(x0, top, bot, r, need) {
+        const run = bot - top, per = run + Math.PI * r, m = need <= run ? 1 : 1 + Math.ceil((need - run) / per);
+        let d = `M ${x0} ${top}`;
+        for (let k = 0; k < m; k++) { const x = x0 + k * 2 * r, down = k % 2 === 0;
+            d += ` L ${x} ${down ? bot : top}`; if (k < m - 1) d += ` A ${r} ${r} 0 0 ${down ? 0 : 1} ${x + 2 * r} ${down ? bot : top}`; }
+        return { d, w: (m - 1) * 2 * r };
+    }
+    const pathRoad = (pts, on, w) => `<polyline points="${pts}" fill="none" stroke="${on ? ROADC : 'rgba(255,255,255,.32)'}" stroke-width="${on ? w * 1.3 : w}" ${on ? '' : `stroke-dasharray="${(w * .35).toFixed(2)} ${(w * 2.2).toFixed(2)}"`} stroke-linecap="round"/>`;
+    function layMini(toks, W, H, place, stop, f) {
+        const H2 = H - 8, avail = W - 14, G = 6;
+        const geo = (d, R) => { const py = R > 1 ? (H2 - d) / (R - 1) : 0, px = Math.max(d + 2, 2 * Math.sqrt(Math.max(0, (d + 2) ** 2 - py ** 2))); return { py, px }; };
+        const pathGeo = sp => { const nr = Math.min(4.5, sp * .38), r = Math.max(3.5, nr + 1.5, Math.min((H - 8 - 2 * nr) * .3, sp * .95)); return { sp, nr, r, top: 4 + nr + r, bot: H - 4 - nr - r }; };
+        const plan = (n, sp) => { const g = pathGeo(sp), run = g.bot - g.top;
+            if ((n - 1) * sp <= run || (n > 1 && run / (n - 1) >= 2 * g.nr + 1.5 && (n - 1) * sp <= run * 1.6)) { const s2 = Math.min(sp, n > 1 ? run / (n - 1) : sp); return { ...g, sp: s2, phase: 0, need: (n - 1) * s2, straight: true }; }
+            const per = run + Math.PI * g.r, q = Math.max(1, Math.round(per / sp)), sp2 = per / q, phase = (run + Math.PI * g.r / 2) % sp2;
+            return { ...g, sp: sp2, phase, need: phase + (n - 1) * sp2 + .01 }; };
+        const widthOf = (t, d, R, sp) => { if (t.rings) { const m = t.rings.length, R2 = Math.min(R, m), { px } = geo(d, R), C2 = Math.ceil(m / R2); return (C2 - 1) * px + (R2 > 1 && m > 1 ? px / 2 : 0) + d; }
+            const g = plan(t.path.idx.length, sp); return loops(0, g.top, g.bot, g.r, g.need).w + 2 * g.nr; };
+        const total = (d, R, sp) => toks.reduce((a, t) => a + widthOf(t, d, R, sp), 0) + G * (toks.length - 1);
+        const fit = (fn, lo, hi) => { if (!fn(lo)) return null; for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2; if (fn(m)) lo = m; else hi = m; } return lo; };
+        // rings as big as fit with paths at a comfortable spacing; if that leaves rings too small, paths pack tighter
+        let best = { d: 0, R: 2, sp: 12 };
+        for (let R = 2; R <= 4; R++) { if (R > 2 && best.d >= 16) break;
+            const ok = (m, sp) => { const { py } = geo(m, R); return (R <= 2 || 2 * py >= m + 2) && total(m, R, sp) <= avail; };
+            const top = Math.min(H2, R === 2 ? H2 : H2 / 1.4);
+            let d = fit(m => ok(m, 12), 2, top), sp = 12;
+            if (d === null || d < 14) { const d2 = Math.min(14, top), sp2 = fit(v => ok(d2, v), 6.5, 12);
+                if (sp2 !== null) { d = d2; sp = sp2; } else { d = fit(m => ok(m, 6.5), 2, d2) || 2; sp = 6.5; } }
+            if (d > best.d + .2) best = { d, R, sp }; }
+        { const sp3 = fit(v => total(best.d, best.R, v) <= avail, best.sp, 18); if (sp3) best.sp = sp3; }      // room to spare: paths spread out
+        const { d, R } = best, { py, px } = geo(d, R);
+        let x = (W - total(d, R, best.sp)) / 2, out = '';
+        toks.forEach(t => { const w = widthOf(t, d, R, best.sp);
+            if (t.rings) { const m = t.rings.length, R2 = Math.min(R, m), top = H / 2 - (R2 - 1) * py / 2;
+                t.rings.forEach((q, k) => { const c = Math.floor(k / R2), z = k % R2, row = R2 > 2 && c % 2 ? R2 - 1 - z : z;
+                    place(q, x + d / 2 + c * px + (row % 2) * px / 2, R2 > 1 ? top + row * py : H / 2, d); }); }
+            else { const idx = t.path.idx, n = idx.length, g = plan(n, best.sp), L = loops(x + g.nr, g.top, g.bot, g.r, g.need);
+                const len = measure(L.d), span = (n - 1) * g.sp, P = MEAS.firstChild, start = g.straight ? (len - span) / 2 : g.phase;
+                // the whole path sits midway between the strip's top and bottom
+                let lo = 1e9, hi = -1e9; for (let v = 0; v <= span; v += Math.max(1, span / 40)) { const y = P.getPointAtLength(start + v).y; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+                const dy = (H - hi - lo) / 2, at = idx.map((_, k) => start + k * g.sp);
+                idx.forEach((i, k) => { const q = P.getPointAtLength(at[k]); stop(i, q.x, q.y + dy, g.nr); });
+                idx.forEach((i, k) => { if (!k) return; const pts = [];
+                    for (let z = 0; z <= 6; z++) { const q = P.getPointAtLength(at[k - 1] + (at[k] - at[k - 1]) * z / 6); pts.push(q.x.toFixed(1) + ',' + (q.y + dy).toFixed(1)); }
+                    out += pathRoad(pts.join(' '), f[idx[k - 1]] && f[i], 1.4); }); }
+            x += w + G; });
+        return out;
+    }
+    // the sheet: rows from the top in order. Rings in a honeycomb (two rows interlock with the same gap as across),
+    // a short path sits in its row, a long one is a snake right across with round ends. Everything shrinks
+    // together (rings, gaps, stops, spacing) until it fits the sheet.
+    function layBig(toks, W, Hmax, place, stop, f, named) {
+        const run = (k, draw) => {
+            const pad = 18 + (named ? 10 : 0), D = 74 * k, gap = 22 * k * (named ? 1.9 : 1), Rr = D / 2, s = 46 * k, avail = W - 2 * pad, nr = Math.max(3, 9 * k);
+            const T = []; toks.forEach(t => { if (t.rings) t.rings.forEach(q => T.push({ t: 'cell', q, w: D }));
+                else { const n = t.path.idx.length, w = (n - 1) * s + 2 * nr + 4; T.push(w <= avail ? { t: 'short', idx: t.path.idx, w } : { t: 'long', idx: t.path.idx }); } });
+            let y = (16 + (named ? 16 : 0)) * k, row = [], rw = 0, prevCells = 0, out = '';
+            const per = Math.max(1, Math.floor((avail + gap) / (D + gap))), lw = Math.max(1.4, 2.6 * k);
+            const seg = (a, b, i0, i1) => { out += pathRoad(`${a.x.toFixed(1)},${a.y.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`, f[i0] && f[i1], lw); };
+            const flush = () => { if (!row.length) return;
+                const allCells = row.every(t => t.t === 'cell'), h = row.some(t => t.t === 'cell') ? D : 30 * k;
+                if (allCells && prevCells) y -= (D + gap) * (1 - .866);
+                let x = (W - rw) / 2;
+                row.forEach(t => { const cy = y + h / 2;
+                    if (t.t === 'cell') { if (draw) place(t.q, x + Rr, cy, D); }
+                    else if (draw) { const p = t.idx.map((i, q) => ({ x: x + nr + 2 + q * s, y: cy }));
+                        t.idx.forEach((i, q) => { stop(i, p[q].x, p[q].y, nr); if (q) seg(p[q - 1], p[q], t.idx[q - 1], i); }); }
+                    x += t.w + gap; });
+                prevCells = allCells ? row.length : 0; y += h + (allCells ? gap : 14 * k); row = []; rw = 0; };
+            T.forEach(t => {
+                if (t.t === 'long') { flush();
+                    const turn = 22 * k, x1 = pad + turn, x2 = W - pad - turn, pr = Math.max(2, Math.floor((x2 - x1) / s) + 1), step = (x2 - x1) / (pr - 1), p = [];
+                    t.idx.forEach((i, q) => { const r = Math.floor(q / pr), c = q % pr, ltr = r % 2 === 0; p.push({ x: ltr ? x1 + c * step : x2 - c * step, y: y + 12 * k + r * 2 * turn, r }); });
+                    if (draw) t.idx.forEach((i, q) => { stop(i, p[q].x, p[q].y, nr); if (!q) return; const a = p[q - 1], b = p[q];
+                        if (a.r !== b.r) { const rr = (b.y - a.y) / 2, on = f[t.idx[q - 1]] && f[i];
+                            out += `<path d="M ${a.x} ${a.y} A ${rr} ${rr} 0 0 ${a.r % 2 === 0 ? 1 : 0} ${b.x} ${b.y}" fill="none" stroke="${on ? ROADC : 'rgba(255,255,255,.32)'}" stroke-width="${on ? lw * 1.3 : lw}" ${on ? '' : `stroke-dasharray="${(lw * .35).toFixed(2)} ${(lw * 2.2).toFixed(2)}"`} stroke-linecap="round"/>`; }
+                        else seg(a, b, t.idx[q - 1], i); });
+                    y += Math.ceil(t.idx.length / pr) * 2 * turn + 10 * k; prevCells = 0; return; }
+                const cap = row.every(q => q.t === 'cell') && t.t === 'cell' && prevCells >= per ? per - 1 : 1e9;
+                if (row.length && (rw + gap + t.w > avail || row.length >= cap)) flush();
+                rw += (row.length ? gap : 0) + t.w; row.push(t); });
+            flush();
+            return { h: y + 10 * k, out };
+        };
+        let k = 1;
+        if (run(1, false).h > Hmax) { let lo = .3, hi = 1; for (let it = 0; it < 24; it++) { const m = (lo + hi) / 2; if (run(m, false).h <= Hmax) lo = m; else hi = m; } k = lo; }
+        return run(k, true).out;
+    }
+
     // the smallest circle round a few points (checked by pairs and threes; clusters are small)
     function enclose(P) {
         if (P.length === 1) return { x: P[0].x, y: P[0].y, r: 0 };
@@ -891,11 +984,15 @@ ${lines}${boxes}</svg>`;
     // A group is a name on its cards (mapGroup), their order (mapOrder), maybe a centre card (mapHub), and how it's
     // done: in order (each card after the first follows the one before: mapLink) or any order (mapAny).
     const GCOL = ['#e8a33d', '#5fb0e8', '#e86a8f', '#7fd17a', '#b08be8', '#e8d35f', '#5fd6c8', '#e8875f'];
-    const KEYS = ['mapGroup', 'mapOrder', 'mapHub', 'mapLink', 'mapAny'];
+    const KEYS = ['mapGroup', 'mapOrder', 'mapHub', 'mapLink', 'mapAny', 'mapPath'];
+    // a path (mapPath) needs two or more cards; it runs in order, and has no middle card
     function tidy(cards, g) {
-        const mem = gather(cards.filter(c => c.state.mapGroup === g)), any = mem.some(c => c.state.mapAny);
+        let mem = gather(cards.filter(c => c.state.mapGroup === g)), path = mem.length > 1 && mem.some(c => c.state.mapPath);
+        if (path) mem.forEach(c => { delete c.state.mapHub; });
+        mem = gather(mem);
+        const any = !path && mem.some(c => c.state.mapAny);
         let first = true;
-        mem.forEach((c, k) => { c.state.mapOrder = k; c.state.mapAny = any || undefined;
+        mem.forEach((c, k) => { c.state.mapOrder = k; c.state.mapAny = any || undefined; c.state.mapPath = path || undefined;
             if (c.state.mapHub) { c.state.mapLink = undefined; return; }
             c.state.mapLink = !any && !first ? true : undefined; first = false; });
     }
@@ -919,13 +1016,16 @@ ${lines}${boxes}</svg>`;
             return false;
         }
         const g = C.g && names.includes(C.g) ? C.g : null; C.g = g;
-        const any = g && cards.some(c => c.state.mapGroup === g && c.state.mapAny);
+        const any = g && cards.some(c => c.state.mapGroup === g && c.state.mapAny), isPath = g && cards.some(c => c.state.mapGroup === g && c.state.mapPath);
+        const count = g ? cards.filter(c => c.state.mapGroup === g).length : 0;
         const opt = document.createElement('div');
         opt.className = 'jjnm-opts'; opt.style.height = (fh || 96) + 'px';
-        opt.innerHTML = `<div class="hint">${g ? `<b style="color:${col(g)}">${esc(label(g))}</b> · ${(() => { const m = cards.filter(c => c.state.mapGroup === g); return m.length === 1 && (m[0].state.items || []).length > 1 ? 'its ' + m[0].state.items.length + ' items make the cluster' : 'tap to add or take out · hold for the middle'; })()}` : 'TAP A CARD TO START A GROUP, OR A COLOURED ONE TO EDIT IT'}</div>
-            <div class="row">${g ? `<div class="t ${any ? '' : 'on'}" data-c="ord">IN<br>ORDER</div><div class="t ${any ? 'on' : ''}" data-c="any">ANY<br>ORDER</div><div class="t" data-c="new">NEW<br>GROUP</div><div class="t" data-c="clr">CLEAR</div>` : ''}<div class="t done" data-c="done">DONE</div></div>`;
-        const act = { ord: () => { cards.forEach(c => { if (c.state.mapGroup === g) c.state.mapAny = undefined; }); tidy(cards, g); },
-            any: () => { cards.forEach(c => { if (c.state.mapGroup === g) c.state.mapAny = true; }); tidy(cards, g); },
+        opt.innerHTML = `<div class="hint">${g ? `<b style="color:${col(g)}">${esc(label(g))}</b> · ${(() => { const m = cards.filter(c => c.state.mapGroup === g); return m.length === 1 && (m[0].state.items || []).length > 1 ? 'its ' + m[0].state.items.length + ' items make the cluster · path needs 2 or more' : m.length === 1 ? 'tap to add more · path needs 2 or more' : isPath ? 'tap to add or take out' : 'tap to add or take out · hold for the middle'; })()}` : 'TAP A CARD TO START A GROUP, OR A COLOURED ONE TO EDIT IT'}</div>
+            <div class="row">${g ? `<div class="t ${any || isPath ? '' : 'on'}" data-c="ord">IN<br>ORDER</div><div class="t ${any ? 'on' : ''}" data-c="any">ANY<br>ORDER</div><div class="t ${isPath ? 'on' : ''} ${count < 2 ? 'off' : ''}" data-c="path">PATH</div><div class="t" data-c="new">NEW<br>GROUP</div><div class="t" data-c="clr">CLEAR</div>` : ''}<div class="t done" data-c="done">DONE</div></div>`;
+        const act = { ord: () => { cards.forEach(c => { if (c.state.mapGroup === g) { c.state.mapAny = undefined; delete c.state.mapPath; } }); tidy(cards, g); },
+            any: () => { cards.forEach(c => { if (c.state.mapGroup === g) { c.state.mapAny = true; delete c.state.mapPath; } }); tidy(cards, g); },
+            // a path: greyed out (does nothing) with only one card
+            path: () => { if (count < 2) return; cards.forEach(c => { if (c.state.mapGroup === g) { c.state.mapPath = true; delete c.state.mapAny; } }); tidy(cards, g); },
             new: () => { C.g = null; },
             clr: () => { cards.forEach(c => { if (c.state.mapGroup === g) KEYS.forEach(k => delete c.state[k]); }); C.g = null; },
             done: () => { M.conn = null; } };
@@ -935,7 +1035,8 @@ ${lines}${boxes}</svg>`;
         const put = (c, gname, hub) => { const old = c.state.mapGroup;
             KEYS.forEach(k => delete c.state[k]);
             if (gname) { c.state.mapGroup = gname; c.state.mapOrder = 1e6; if (hub) c.state.mapHub = true;
-                if (cards.some(x => x !== c && x.state.mapGroup === gname && x.state.mapAny)) c.state.mapAny = true; tidy(cards, gname); }
+                if (cards.some(x => x !== c && x.state.mapGroup === gname && x.state.mapAny)) c.state.mapAny = true;
+                if (cards.some(x => x !== c && x.state.mapGroup === gname && x.state.mapPath)) c.state.mapPath = true; tidy(cards, gname); }
             if (old && old !== gname) tidy(cards, old); };
         components.forEach((c, k) => { if (!cards.includes(c)) return;
             const w = container.querySelector(`[data-component-index="${k}"]`); if (!w) return;
@@ -943,11 +1044,12 @@ ${lines}${boxes}</svg>`;
             const cg = c.state.mapGroup, cover = document.createElement('div');
             cover.className = 'jjnm-cover' + (cg ? ' in' : '') + (cg && cg === g ? ' cur' : '');
             if (cg) { cover.style.setProperty('--gc', col(cg));
-                cover.innerHTML = `<span class="badge">${c.state.mapHub ? '●' : (c.state.mapOrder || 0) + (cards.some(x => x.state.mapGroup === cg && x.state.mapHub) ? 0 : 1)}</span>`; }
+                cover.innerHTML = `<span class="badge">${c.state.mapHub ? '●' : (c.state.mapPath ? '⋯' : '') + ((c.state.mapOrder || 0) + (cards.some(x => x.state.mapGroup === cg && x.state.mapHub) ? 0 : 1))}</span>`; }
             let held = null, longDone = false;
             cover.onpointerdown = e => { longDone = false; held = setTimeout(() => { longDone = true;
                 // hold: this card becomes the middle of the group being made (joining it if it wasn't in)
                 const gname = g || 'g' + Date.now().toString(36);
+                if (g && isPath) { longDone = true; return; }      // a path has no middle
                 if (c.state.mapHub && cg === gname) { delete c.state.mapHub; c.state.mapOrder = -1; tidy(cards, gname); }
                 else { cards.forEach(x => { if (x.state.mapGroup === gname) delete x.state.mapHub; }); put(c, gname, true); }
                 C.g = gname; if (navigator.vibrate) navigator.vibrate(15); redo(); }, 450); };

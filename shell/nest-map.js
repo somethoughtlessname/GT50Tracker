@@ -567,7 +567,7 @@ ${lines}${boxes}</svg>`;
             // give the biggest pieces; each row half a step over from the one above; filled column by column
             const rowW = parts.reduce((t, q) => t + q.w, 0) + GAP * (parts.length - 1);
             if (parts.length > 1 && parts.every(q => q.g)) {
-                const n = parts.length, named = big && list.some(c => c.type === 'tier' || c.type === 'progress'), H2 = hgt - 10 - (named ? 14 : 0), avail = W - (big ? 40 : 16) - (named ? 20 : 0), gf = big ? (named ? .75 : .3) : 0;   // the sheet leaves more room round each piece
+                const n = parts.length, named = big && list.some(c => c.type === 'tier' || c.type === 'progress' || c.type === 'itemstep'), H2 = hgt - 10 - (named ? 14 : 0), avail = W - (big ? 40 : 16) - (named ? 20 : 0), gf = big ? (named ? .75 : .3) : 0;   // the sheet leaves more room round each piece
                 let bestD = 0, bestR = 1;
                 for (let R = 1; R <= Math.min(big ? 14 : 5, n); R++) {
                     const C = Math.ceil(n / R);
@@ -640,7 +640,8 @@ ${lines}${boxes}</svg>`;
                 if (fr > 0 && !G.all) road += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="${rw}" stroke-linecap="round" pathLength="1" stroke-dasharray="${fr.toFixed(3)} 2" transform="rotate(-90 ${cx} ${cy})"/>`; });
             // on the sheet: a tier card's name wraps round the outside of its ring, centred over the top
             // (and a counter's, like a collectible: 12 of 30)
-            if (big) CL.groups.forEach((G, gi) => { const tc = G.own !== null && list[G.own].type === 'tier' ? list[G.own]._orig
+            // (and a list or checklist connected on its own, whose items make its cluster)
+            if (big) CL.groups.forEach((G, gi) => { const tc = G.own !== null && (list[G.own].type === 'tier' || G.idx.some(i => list[i].type === 'itemstep')) ? list[G.own]._orig
                     : G.loose && G.idx.length === 1 && list[G.idx[0]].type === 'progress' ? list[G.idx[0]] : null;
                 if (!tc || !G.rg) return;
                 // the name's size fits it to the ring: a short name is bigger, a long one smaller, never cut short
